@@ -1,0 +1,12 @@
+{
+  "group": "left_arm",
+  "targets": {
+    "left_fr3v2_joint1": null,
+    "left_fr3v2_joint2": null,
+    "left_fr3v2_joint3": null,
+    "left_fr3v2_joint4": null,
+    "left_fr3v2_joint5": null,
+    "left_fr3v2_joint6": null,
+    "left_fr3v2_joint7": null
+  }
+}

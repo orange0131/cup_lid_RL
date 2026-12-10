@@ -1,0 +1,8 @@
+# Install in the existing ROS Jazzy Python 3.12 environment with system site packages.
+# Keep ROS-provided cv2/cv_bridge; no DROID or GPU training packages needed here.
+numpy>=1.24,<2
+ml_collections==1.0.0
+websockets~=13.1
+msgpack>=1.0.5
+tyro>=0.9.5
+PyYAML>=6

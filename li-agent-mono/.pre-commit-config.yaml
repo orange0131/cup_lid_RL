@@ -1,0 +1,18 @@
+minimum_pre_commit_version: '4.5.1'
+repos:
+  - repo: local
+    hooks:
+      - id: ruff-format
+        name: Ruff format (locked Pixi)
+        entry: pixi run --locked -e tooling ruff format --config ruff.toml
+        language: system
+        types: [file]
+        files: '\.pyi?$'
+        require_serial: true
+      - id: ruff-check
+        name: Ruff lint (locked Pixi)
+        entry: pixi run --locked -e tooling ruff check --config ruff.toml
+        language: system
+        types: [file]
+        files: '\.pyi?$'
+        require_serial: true

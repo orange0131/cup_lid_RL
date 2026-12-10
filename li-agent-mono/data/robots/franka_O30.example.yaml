@@ -1,0 +1,10 @@
+robot_type: franka_O30
+robot_id: expo_ft
+device_ids:
+  left_arm: ''
+  right_arm: ''
+  left_hand: ''
+  right_hand: ''
+calibration_file: null
+cameras: {}
+sensors: {}

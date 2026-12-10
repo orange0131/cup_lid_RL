@@ -1,0 +1,21 @@
+# The same embodiment connects to simulated devices on this ROS domain.
+robot_type: franka_wuji
+robot_id: isaac_wuji
+use_sim_time: true
+startup_timeout_s: 30.0
+device_ids:
+  left_arm: isaac_wuji_left_fr3v2
+  right_arm: isaac_wuji_right_fr3v2
+  left_hand: isaac_wuji_left_wuji
+  right_hand: isaac_wuji_right_wuji
+  cam0: isaac_cam0
+  cam1: isaac_cam1
+  cam2: isaac_cam2
+left_arm: {action: /left_arm_controller/follow_joint_trajectory, hold_tolerance: 1.0e-6}
+right_arm: {action: /right_arm_controller/follow_joint_trajectory, hold_tolerance: 1.0e-6}
+left_hand: {hold_tolerance: 1.0e-6}
+right_hand: {hold_tolerance: 1.0e-6}
+cameras:
+  cam0: {topic: /cam0/color/image_raw, width: 1280, height: 800}
+  cam1: {topic: /cam1/color/image_raw, width: 640, height: 480}
+  cam2: {topic: /cam2/color/image_raw, width: 640, height: 480}

@@ -1,0 +1,5 @@
+{"task_index": 0, "task": "Scoop the lemon slice into the cup while the left hand supports it. Current phase: state 0 (initial approach and establish left-hand support)."}
+{"task_index": 1, "task": "Scoop the lemon slice into the cup while the left hand supports it. Keep the left arm still. Current phase: state 1 (align the shovel to start scooping). Aim the shovel straight toward the center of the lemon slice. Place its front edge just in front of the slice, lightly touching the tabletop, ready to scoop."}
+{"task_index": 2, "task": "Scoop the lemon slice into the cup while the left hand supports it. Keep the left arm still. Current phase: state 2 (scoop until the lemon slice is supported by the shovel)."}
+{"task_index": 3, "task": "Scoop the lemon slice into the cup while the left hand supports it. Keep the left arm still. Current phase: state 3 (lift and move the lemon slice above the cup, ready to pour)."}
+{"task_index": 4, "task": "Scoop the lemon slice into the cup while the left hand supports it. Keep the left arm still. Current phase: state 4 (pour the lemon slice into the cup)."}

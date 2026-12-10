@@ -1,0 +1,4 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="lia_dual_fr3">
+  <xacro:include filename="$(find lia_robot_description)/srdf/dual_fr3.srdf.xacro"/>
+</robot>

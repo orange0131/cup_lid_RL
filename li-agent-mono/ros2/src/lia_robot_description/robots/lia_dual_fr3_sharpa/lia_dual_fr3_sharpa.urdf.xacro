@@ -1,0 +1,57 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="lia_dual_fr3_sharpa">
+  <xacro:include filename="$(find lia_robot_description)/urdf/dual_fr3.xacro"/>
+  <xacro:include filename="$(find lia_sharpa_description)/urdf/left.xacro"/>
+  <xacro:include filename="$(find lia_sharpa_description)/urdf/right.xacro"/>
+  <xacro:include filename="$(find lia_robot_description)/urdf/sharpa_mount.xacro"/>
+  <xacro:lia_dual_fr3 load_franka_hand="false"/>
+  <xacro:sharpa_left_hand/>
+  <xacro:sharpa_right_hand/>
+  
+  <xacro:lia_sharpa_mount prefix="left_hand_"/>
+
+  <joint name="left_fr3v2_link8_to_left_hand_flange" type="fixed">
+    <origin xyz="0 0 0" rpy="0.0 0.0 3.141592653589793" />
+    <parent link="left_fr3v2_link8" />
+    <child link="left_hand_flange" />
+  </joint>
+
+  <joint name="left_hand_flange_fix_joint" type="fixed">
+    <origin xyz="0 0 0.0005" rpy="0 0 0" />
+    <parent link="left_hand_flange" />
+    <child link="left_hand_wrist" />
+    <axis xyz="0 0 0" />
+  </joint>
+
+  <joint name="left_hand_wrist_fix_joint" type="fixed">
+    <origin xyz="0 0 0.029" rpy="0 0 0" />
+    <parent link="left_hand_wrist" />
+    <child link="left_hand_C_MC" />
+    <axis xyz="0 0 0" />
+  </joint>
+
+  <xacro:lia_sharpa_mount prefix="right_hand_"/>
+
+  <joint name="right_fr3v2_link8_to_right_hand_flange" type="fixed">
+    <origin xyz="0 0 0" rpy="0.0 0.0 4.71238898038469" />
+    <parent link="right_fr3v2_link8" />
+    <child link="right_hand_flange" />
+  </joint>
+
+  <joint name="right_hand_flange_fix_joint" type="fixed">
+    <origin xyz="0 0 0.0005" rpy="0 0 0" />
+    <parent link="right_hand_flange" />
+    <child link="right_hand_wrist" />
+    <axis xyz="0 0 0" />
+  </joint>
+
+  <joint name="right_hand_wrist_fix_joint" type="fixed">
+    <origin xyz="0 0 0.029" rpy="0 0 0" />
+    <parent link="right_hand_wrist" />
+    <child link="right_hand_C_MC" />
+    <axis xyz="0 0 0" />
+  </joint>
+
+  <!-- Add task TCP fixed links/joints here once their measured transforms are known.
+       The hand root is not an assumed grasp/contact TCP. -->
+</robot>

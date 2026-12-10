@@ -1,0 +1,13 @@
+string skill
+string profile
+string parameters_json
+---
+bool success
+string error_message
+string terminal_state
+float32 final_normal_force
+uint32 slip_count
+bool support_detected
+---
+string current_state
+float32 progress

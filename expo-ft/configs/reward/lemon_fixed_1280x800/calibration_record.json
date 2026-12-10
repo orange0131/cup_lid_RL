@@ -1,0 +1,23 @@
+{
+  "source_image": "codex-clipboard-0477650f-9665-45bf-b4bd-913c47e47746.webp",
+  "source_sha256": "1eeeccdfc71c7c95069379e5ee2ad96408180e18f95913816fb8b404a5d9839a",
+  "image_size": [
+    1280,
+    800
+  ],
+  "user_confirmed_same_resolution_and_crop": false,
+  "roi_method": "original polygon expanded 1.15 around mean vertex coordinate to follow visible cup opening; preview inspected on empty, suspended and inside frames",
+  "camera_key": "main",
+  "camera_key_confirmed": false,
+  "live_color_order_confirmed": false,
+  "validation": "299 frames at 10 FPS: single reward at 29.2s; 750x469 replay explicitly resizes each original frame. Calibration/development replay, not held-out accuracy evaluation.",
+  "video_source": "/home/descfly/Videos/飞书20261021-173449.mp4",
+  "video_sha256": "5cabbb9636d2ed0a6fdf6bcb167687fd82e1f4c58d2468934bb13e5e9f5c117a",
+  "video_native_size": [
+    1280,
+    800
+  ],
+  "reference_preparation": "original 750x469 empty reference resized with OpenCV INTER_LINEAR; same field of view visually checked",
+  "calibration_used_this_video": true,
+  "prior_calibration_issue": "inset ROI placed part of cup interior in guard band; original ROI missed success"
+}

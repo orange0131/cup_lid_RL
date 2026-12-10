@@ -1,0 +1,8 @@
+string skill_name
+string parameters_json
+---
+bool success
+string error_message
+---
+string current_state
+float32 progress

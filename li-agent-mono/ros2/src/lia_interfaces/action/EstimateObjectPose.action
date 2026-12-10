@@ -1,0 +1,15 @@
+string command_id
+sensor_msgs/Image segmentation_mask
+vision_msgs/Detection2D detection
+string target_frame
+float64 timeout_sec
+---
+bool success
+int32 error_code
+string message
+vision_msgs/Detection3DArray detections
+uint32 valid_depth_points
+uint32 mask_pixels
+---
+float32 progress
+string state

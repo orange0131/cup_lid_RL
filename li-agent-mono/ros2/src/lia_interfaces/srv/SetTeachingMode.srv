@@ -1,0 +1,7 @@
+# Only a subsequent valid TeachingState with this ID confirms the mode change.
+# hold=true latches measured q in the realtime update; hold=false enters free teach.
+uint64 request_id
+bool hold
+---
+bool accepted
+string message

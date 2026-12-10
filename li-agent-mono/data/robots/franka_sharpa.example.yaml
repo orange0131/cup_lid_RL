@@ -1,0 +1,10 @@
+# Fill in the four physical device identities before connecting hardware.
+robot_type: franka_sharpa
+robot_id: cell_a
+device_ids:
+  left_arm: ''
+  right_arm: ''
+  left_hand: ''
+  right_hand: ''
+# Optional absolute path to measured installation data; see data/calibration/installation.example.yaml.
+calibration_file: null

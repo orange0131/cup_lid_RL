@@ -1,0 +1,17 @@
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[project]
+name = "lia-benchmark-libero"
+version = "0.1.0"
+description = "LIBERO tasks, recorded learned-policy evaluation and offline review"
+requires-python = ">=3.10"
+dependencies = ["lia-workbench>=0.1.0", "inspect-robots==0.59.0", "numpy>=1.26,<3"]
+
+[project.scripts]
+lia-openpi-rollout = "lia_libero.rollout:main"
+lia-openpi-review = "lia_libero.review:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["lia_libero"]

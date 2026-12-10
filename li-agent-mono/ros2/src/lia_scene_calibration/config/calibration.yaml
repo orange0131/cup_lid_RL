@@ -1,0 +1,19 @@
+# Template: copy into installation/task configuration and fill measured values.
+# Launch supplies calibration_dir separately as an absolute external path.
+lia_scene_tf_publisher:
+  ros__parameters:
+    camera_info_topic: "/cam0/color/camera_info"
+    base_frame: ""             # Empty: use the calibration parent frame.
+    camera_frame: ""           # Empty: use CameraInfo.header.frame_id.
+    camera_mount_frame: ""     # Empty: derive from camera_frame.
+    tabletop_frame: ""         # Empty: use the calibrated level-axis frame.
+    tf_lookup_timeout_sec: 0.2
+
+lia_tabletop_scene_publisher:
+  ros__parameters:
+    base_frame: ""
+    tabletop_frame: ""         # Physical table frame; may differ from the level-axis frame.
+    tabletop_object_id: "tabletop"
+    tabletop_size_xyz: ""      # Required: measured x y z dimensions in meters.
+    tabletop_center_xyz: ""    # Required: box center in tabletop_frame, in meters.
+    collision_object_topic: "/collision_object"

@@ -1,0 +1,17 @@
+<library path="lia_franka_controllers">
+  <class name="lia_franka_controllers/GravityCompensationController"
+         type="lia_franka_controllers::GravityCompensationController"
+         base_class_type="controller_interface::ControllerInterface">
+    <description>Zero-additional-effort Franka gravity-compensation controller.</description>
+  </class>
+  <class name="lia_franka_controllers/JointImpedanceController"
+         type="lia_franka_controllers::JointImpedanceController"
+         base_class_type="controller_interface::ControllerInterface">
+    <description>Bounded seven-axis Franka joint-impedance controller.</description>
+  </class>
+  <class name="lia_franka_controllers/JointTrajectoryCartesianAdmittanceController"
+         type="lia_franka_controllers::JointTrajectoryCartesianAdmittanceController"
+         base_class_type="controller_interface::ControllerInterface">
+    <description>Joint-trajectory tracking with explicit Cartesian admittance correction.</description>
+  </class>
+</library>

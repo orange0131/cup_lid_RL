@@ -1,0 +1,100 @@
+{
+  "version": "two_lid_sharpa_jev_v4_review",
+  "minimum_probability": 0.8,
+  "probability_weighted": false,
+  "event_rewards": {
+    "large_lift": 0.05,
+    "large_seated": 0.2,
+    "small_lift": 0.05,
+    "small_seated": 0.2,
+    "large_empty_grasp": -0.05,
+    "small_empty_grasp": -0.05,
+    "large_drop": -0.25,
+    "small_drop": -0.25
+  },
+  "terminal_rewards": {
+    "success": 1.0,
+    "failure": -0.5,
+    "cup_toppled": -1.0
+  },
+  "task": "Use the left gripper to pick up the two lids one at a time and place each lid on its corresponding cup, starting with the larger lid, followed by the smaller lid.",
+  "joint_names": [
+    "left_fr3v2_joint1",
+    "left_fr3v2_joint2",
+    "left_fr3v2_joint3",
+    "left_fr3v2_joint4",
+    "left_fr3v2_joint5",
+    "left_fr3v2_joint6",
+    "left_fr3v2_joint7",
+    "left_thumb_CMC_FE",
+    "left_thumb_CMC_AA",
+    "left_thumb_MCP_FE",
+    "left_thumb_MCP_AA",
+    "left_thumb_IP",
+    "left_index_MCP_FE",
+    "left_index_MCP_AA",
+    "left_index_PIP",
+    "left_index_DIP",
+    "left_middle_MCP_FE",
+    "left_middle_MCP_AA",
+    "left_middle_PIP",
+    "left_middle_DIP",
+    "left_ring_MCP_FE",
+    "left_ring_MCP_AA",
+    "left_ring_PIP",
+    "left_ring_DIP",
+    "left_pinky_CMC",
+    "left_pinky_MCP_FE",
+    "left_pinky_MCP_AA",
+    "left_pinky_PIP",
+    "left_pinky_DIP"
+  ],
+  "required_success_milestones": [
+    "large_lift",
+    "large_seated",
+    "small_lift",
+    "small_seated"
+  ],
+  "scene_description": "现场是同一套三件叠放装配，不是两个杯。初始大银色盖体在左侧木板上，底部宽、顶部有短颈和开口；小银帽初始在中间黑垫上；唯一目标透明高杯在右侧棕垫上。先把大盖体的宽底口盖到透明杯口并释放放稳，再把小银帽盖到大盖体顶部短颈的开口并释放放稳。终态为透明杯、大银盖体、小银帽自下而上叠放，三个部件中心对齐。不要把银色盖体自身误认成另一个目标杯；小帽留在黑垫上、盖体仅悬停在透明杯上方、手仍托扶均未完成。",
+  "detail_roi": {
+    "camera": "cam0",
+    "source_shape": [
+      400,
+      640,
+      3
+    ],
+    "box_xyxy": [
+      320,
+      30,
+      480,
+      230
+    ]
+  },
+  "goal_reference_images": [
+    {
+      "path": "data/rewards/two_lid_sharpa.goal-a_48.jpg",
+      "sha256": "b4e6d256ad3fe0a93f1523ac50a97bf075cd4340a0a9bc2a2978ae2452ff2858"
+    },
+    {
+      "path": "data/rewards/two_lid_sharpa.goal-b_49.jpg",
+      "sha256": "d56dcb843d22d41da25f43a87ef8564581f4eb611091818b6a3617bba3c7525f"
+    }
+  ],
+  "review_all_outcomes": true,
+  "milestone_rewards_enabled": false,
+  "scoring_definition_sha256": "82aa09ec181703767614ca33139787ca75069af21c89000d155cbe64537a4f6a",
+  "milestone_dependencies": {
+    "large_seated": [
+      "large_lift"
+    ],
+    "small_lift": [
+      "large_seated"
+    ],
+    "small_seated": [
+      "small_lift"
+    ],
+    "large_drop": [
+      "large_lift"
+    ]
+  }
+}

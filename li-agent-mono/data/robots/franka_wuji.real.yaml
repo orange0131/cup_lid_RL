@@ -1,0 +1,24 @@
+robot_type: franka_wuji
+robot_id: car
+startup_timeout_s: 30.0
+# Arm addresses and hand serials can also be supplied through config overrides.
+device_ids:
+  left_arm: ${oc.env:FRANKA_LEFT_DEVICE_ID}
+  right_arm: ${oc.env:FRANKA_RIGHT_DEVICE_ID}
+  left_hand: ${oc.env:WUJI_LEFT_SERIAL}
+  right_hand: ${oc.env:WUJI_RIGHT_SERIAL}
+  cam0: CP4N5630008Z
+  cam1: CV275610008G
+  cam2: CV2T661000EV
+calibration_file: null
+cameras:
+  cam0: {topic: /cam0/color/image_raw, width: 1280, height: 800}
+  cam1: {topic: /cam1/color/image_raw, width: 640, height: 480}
+  cam2: {topic: /cam2/color/image_raw, width: 640, height: 480}
+sensors:
+  head_depth:
+    kind: depth
+    topic: /cam0/depth/image_raw
+    height: 800
+    width: 1280
+    encoding: 16UC1

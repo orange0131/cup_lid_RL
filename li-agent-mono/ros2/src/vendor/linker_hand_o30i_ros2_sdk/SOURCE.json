@@ -1,0 +1,31 @@
+{
+  "source": "/home/litchi/Humble_ws/src/vendor/linker_hand_o30i_ros2_sdk",
+  "package_version": "3.0.1",
+  "snapshot_date": "2026-10-31",
+  "license": "Apache-2.0 (package metadata)",
+  "sha256": {
+    ".pytest_cache/.gitignore": "3ed731b65d06150c138e2dadb0be0697550888a6b47eb8c45ecc9adba8b8e9bd",
+    ".pytest_cache/CACHEDIR.TAG": "ffacb1561d9688b9d9b5e06f3ffa10814a03c2a6f892d7bea3e7fef62599eb23",
+    ".pytest_cache/README.md": "27a7071ba39c9ef4054eaf99bc59e3f0aa328a62166f426e6549ef923ade7533",
+    ".pytest_cache/v/cache/nodeids": "85098367c5afcaf1b50cee88dce4aa8088f3b899dd0523727ca87c687549b9d4",
+    ".pytest_cache/v/cache/stepwise": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "launch/dual_linker_hand_o30i.launch.py": "bd390a9463dd78468f789e8fee51c36cbf63b8704e99e36027157af71f294948",
+    "launch/linker_hand_o30i.launch.py": "da46235e6c487bdd1a24707d185e81ada6e55d8e7172f31bb155c72e8fd2e5a4",
+    "linker_hand_o30i_ros2_sdk/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "linker_hand_o30i_ros2_sdk/core/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "linker_hand_o30i_ros2_sdk/core/canfd/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "linker_hand_o30i_ros2_sdk/core/canfd/linker_hand_o30i_control.py": "223e4faaa5d7c6594342f0edb0c6400d675a3b48bcec01a2c67ccbcfe52e52e8",
+    "linker_hand_o30i_ros2_sdk/linker_hand_o30i.py": "bcd89195d1606e2b1225b56e72bca3e1f44e0a7a709f042ca33e7690de2c1bb8",
+    "linker_hand_o30i_ros2_sdk/utils/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "linker_hand_o30i_ros2_sdk/utils/color_msg.py": "ef8d9801b81fc6773e5f8857f38b727ec14459a303a47253ee82f2c54f1c6c2a",
+    "package.xml": "880669c72ca0fdbd50dd3080a5c1cdd869d202fa80918211716aaaa4c2649b25",
+    "resource/linker_hand_o30i_ros2_sdk": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "setup.cfg": "bb2d2fb4b2cace3661332a05bc2f78248c5d063198db0a0eb912a4bda26774fb",
+    "setup.py": "aba3dff3ca885ba019bd02d8b88231e4445646ff007329206ae64f4c85674f29",
+    "test/test_copyright.py": "ea71bbbc6247b5c14d176ed09f39ee274d563cc9b2ec355828ea451ceff31757",
+    "test/test_flake8.py": "37a813a0507f0ce51a2d0b57312d2cc078a0307a3ca85580ea801b0d2f9755d2",
+    "test/test_motion_enable_contract.py": "73cff8995bb30ffacb084df50a7c9952e2c039a2f67b72b64cf275b1595feb5f",
+    "test/test_pep257.py": "e8b88d49ee296987b1b40069f81019b5fa09b1aa1bfee9a1faae45bb5cf53eda",
+    "test/test_tactile_protocol_v004.py": "2e337f68a456ae261d1c3a4a77afe034fe98921d0909565bf510414955143f20"
+  }
+}

@@ -1,0 +1,7 @@
+<library path="lia_teaching_simulation">
+  <class name="lia_franka_controllers/TeachingSimulationSystem"
+         type="lia_franka_controllers::TeachingSimulationSystem"
+         base_class_type="hardware_interface::SystemInterface">
+    <description>Software-only effort plant; URDF Jacobian, diagonal inertia, no contact dynamics or hardware connection.</description>
+  </class>
+</library>

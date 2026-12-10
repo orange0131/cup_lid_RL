@@ -1,0 +1,24 @@
+-r runtime-requirements.in
+# Runtime dependencies of the pinned IsaacLab/cuRobo headless environment.
+# Install the exact source packages separately with --no-deps: IsaacLab's
+# Starlette==0.49.1 conflicts with Isaac 5.1's FastAPI==0.115.7. Web serving is
+# unused here; retain Isaac's own HTTP dependencies rather than modifying forks.
+onnx==1.18.0
+prettytable==3.3.0
+gymnasium==1.2.1
+# IsaacLab Tasks imports Automate's HDF5 logging module at extension startup,
+# although the pinned package omits h5py from its install_requires.
+h5py==3.11.0
+trimesh==4.5.1
+pyglet==1.5.31
+transformers==4.57.6
+einops==0.8.1
+hidapi==0.14.0.post2
+flatdict==4.0.0
+importlib-resources==6.5.2
+networkx==3.3
+numpy-quaternion==2024.0.13
+yourdfpy==0.0.60
+viser==0.2.7
+cuda-core[cu12]==0.7.0
+nvidia-cuda-runtime-cu12==12.8.57

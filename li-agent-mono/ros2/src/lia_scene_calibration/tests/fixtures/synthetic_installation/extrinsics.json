@@ -1,0 +1,24 @@
+{
+  "test_data": {
+    "provenance": "Synthetic CPU test fixture: quarter-turn rotation and arbitrary translation; no hardware measurements.",
+    "measured": false
+  },
+  "camera_to_base": {
+    "source_frame": "cam0_color_optical_frame",
+    "parent_frame": "left_fr3v2_link0",
+    "translation": [0.1, -0.2, 0.3],
+    "quaternion_xyzw": [0.0, 0.0, 0.7071067811865476, 0.7071067811865476]
+  },
+  "gravity_down_camera": [0.0, 2.0, 0.0],
+  "frames": {
+    "camera_frame": "cam0_color_optical_frame",
+    "camera_to_base": {"target_frame": "left_fr3v2_link0"},
+    "gravity_down_camera": {"frame": "cam0_color_optical_frame"},
+    "tabletop_frame": {
+      "default_name": "synthetic_level_axes",
+      "origin": "cam0_color_optical_frame origin (synthetic test data)",
+      "z_axis": "anti-gravity",
+      "x_axis": "camera +Z projected onto the level plane"
+    }
+  }
+}

@@ -1,0 +1,18 @@
+# Synthetic CPU test scene. These dimensions and frames are not measured hardware data.
+# The level axes at the camera origin and the physical table frame are distinct.
+lia_scene_tf_publisher:
+  ros__parameters:
+    camera_info_topic: /cam0/color/camera_info
+    base_frame: lia_root
+    camera_frame: cam0_color_optical_frame
+    tabletop_frame: synthetic_level_axes
+    tf_lookup_timeout_sec: 0.2
+
+lia_tabletop_scene_publisher:
+  ros__parameters:
+    base_frame: lia_root
+    tabletop_frame: synthetic_table
+    tabletop_object_id: synthetic_table
+    tabletop_size_xyz: "1.2 1.8 0.04"
+    tabletop_center_xyz: "0.0 0.0 -0.02"
+    collision_object_topic: /collision_object

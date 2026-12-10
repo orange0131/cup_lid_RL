@@ -1,0 +1,1 @@
+RUN all things under docker

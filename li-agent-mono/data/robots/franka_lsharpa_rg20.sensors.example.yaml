@@ -1,0 +1,28 @@
+robot_type: franka_lsharpa_rg20
+robot_id: sensors_example
+sensors:
+  cam0_depth:
+    kind: depth
+    topic: /cam0/depth/image_raw
+    height: 480
+    width: 640
+    encoding: 16UC1
+    timestamp_source: publisher
+  left_thumb_raw:
+    kind: tactile
+    topic: /sharpa/left/tactile/thumb/raw
+    height: 240
+    width: 320
+    encoding: mono8
+    frame_id: left_thumb_fingertip
+  left_thumb_deformation:
+    kind: tactile
+    topic: /sharpa/left/tactile/thumb/deformation
+    height: 240
+    width: 240
+    encoding: mono8
+    frame_id: left_thumb_fingertip
+  left_thumb_wrench:
+    kind: wrench
+    topic: /sharpa/left/tactile/thumb/wrench
+    frame_id: left_thumb_fingertip

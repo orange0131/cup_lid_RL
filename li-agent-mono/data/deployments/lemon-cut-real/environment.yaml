@@ -1,0 +1,35 @@
+reference: legacy/a6d6ae073cc707dba946599f48361e2c9d22a9ce/dual_fr3_real
+root_frame: lychee_root
+world_from_root: &id001
+  translation_m:
+  - 0.0
+  - 0.0
+  - 0.0
+  quaternion_xyzw:
+  - 0.0
+  - 0.0
+  - 0.0
+  - 1.0
+reference_transforms:
+  lia_root:
+    frame: lychee_root
+    pose: *id001
+allowed_contacts:
+- - lemon_tabletop
+  - dual_arm_45_base_link
+obstacles:
+- name: lemon_tabletop
+  size_m:
+  - 0.8
+  - 1.2
+  - 0.04
+  pose:
+    translation_m:
+    - 0.0
+    - 0.0
+    - -0.02
+    quaternion_xyzw:
+    - 0.0
+    - 0.0
+    - 0.0
+    - 1.0

@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lia-workbench"
+version = "0.1.0"
+description = "Portable recording for evaluations and experiments"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = ["numpy>=1.26,<3", "msgpack>=1.0,<2", "rerun-sdk[catalog]==0.39.0"]
+
+[project.scripts]
+workbench = "lia_workbench.cli:main"
+
+[project.optional-dependencies]
+inspect = ["inspect-robots>=0.59.0,<1"]
+test = ["pytest>=8,<9", "websockets>=14,<17"]
+review = ["av>=14,<18", "pillow>=10"]
+mcp = ["mcp==1.30.0", "pillow>=10"]
+
+[tool.setuptools.packages.find]
+include = ["lia_workbench*"]
+namespaces = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

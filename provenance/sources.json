@@ -1,0 +1,14 @@
+[
+  {
+    "component": "li-agent-mono",
+    "commit": "7b7aaf27640176d2285ce94db3044ff9e27ae9f7",
+    "remote": "ssh://git@gitlab.litchibot.top:2222/litchi/li-agent-mono.git",
+    "includes_working_tree_changes": true
+  },
+  {
+    "component": "expo-ft",
+    "commit": "b23d072fec733819c58ea584d6d643878a70b1bc",
+    "remote": "ssh://git@gitlab.litchibot.top:2222/litchi/expo-ft.git",
+    "includes_working_tree_changes": true
+  }
+]

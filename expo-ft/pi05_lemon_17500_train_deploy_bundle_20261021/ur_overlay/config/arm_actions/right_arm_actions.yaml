@@ -1,0 +1,8 @@
+schema_version: 1
+robot:
+  side: right
+  model: ur5e
+  ip: 172.16.0.5
+  serial: "31255700116"
+  unit: deg
+actions: {}

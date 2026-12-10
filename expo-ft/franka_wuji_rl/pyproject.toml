@@ -1,0 +1,33 @@
+[project]
+name = "franka-wuji-online"
+version = "0.1.0"
+description = "Isolated Franka-Wuji client and EXPO-FT async integration"
+requires-python = ">=3.12,<3.13"
+dependencies = ["numpy==1.26.4", "inspect-robots==0.59.0", "tensorstore==0.1.74", "lia-robots[remote]", "websockets>=15,<18"]
+
+[project.optional-dependencies]
+train = [
+    # expo_ft is imported from the repository root, without installing its
+    # pyproject (which points at the old in-tree OpenPI checkout).
+    "openpi", "openpi-client", "absl-py>=2.0.0", "cloudpickle>=3.0.0",
+    "etils[epath]>=1.5.0", "h5py>=3.10.0", "optax>=0.2.0", "scipy>=1.11.0",
+    "tensorflow-probability>=0.23.0",
+]
+
+[dependency-groups]
+test = ["pytest>=8,<10"]
+
+[tool.uv]
+package = false
+override-dependencies = ["ml-dtypes==0.4.1", "tensorstore==0.1.74", "datasets>=3.0,<4.0"]
+
+[tool.uv.sources]
+lia-robots = { path = "vendor/lia-robots" }
+openpi = { path = "vendor/openpi", editable = true }
+openpi-client = { path = "vendor/openpi/packages/openpi-client", editable = true }
+lerobot = { git = "https://github.com/huggingface/lerobot", rev = "0cf864870cf29f4738d3ade893e6fd13fbd7cdb5" }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".."]
+cache_dir = ".pytest_cache"

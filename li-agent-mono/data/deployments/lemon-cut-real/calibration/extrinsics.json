@@ -1,0 +1,31 @@
+{
+  "schema_version": 2,
+  "comment": "Eye-to-hand calibration from the validated reference workflow. camera_to_base maps camera-frame points to parent_frame: p_parent = T_parent_camera @ p_camera.",
+  "frames": {
+    "camera_frame": "camera_color_optical_frame",
+    "robot_base_frame": "left_fr3v2_link0",
+    "camera_to_base": {
+      "source_frame": "camera_color_optical_frame",
+      "target_frame": "left_fr3v2_link0",
+      "convention": "p_target = R_target_source @ p_source + t_target_source"
+    },
+    "gravity_down_camera": {
+      "frame": "camera_color_optical_frame",
+      "meaning": "unit gravity direction, down"
+    },
+    "tabletop_frame": {
+      "default_name": "lemon_tabletop",
+      "origin": "camera_color_optical_frame origin",
+      "z_axis": "anti-gravity, tabletop up",
+      "x_axis": "camera +Z projected onto the horizontal plane",
+      "rotation_convention": "R_camera_tabletop maps tabletop-frame vectors into camera frame"
+    }
+  },
+  "camera_to_base": {
+    "source_frame": "camera_color_optical_frame",
+    "parent_frame": "left_fr3v2_link0",
+    "translation": [-0.202027, -0.192119, 0.0783112],
+    "quaternion_xyzw": [-0.22064, 0.859283, -0.130133, 0.442736]
+  },
+  "gravity_down_camera": [0.005739051309447758, 0.6026749517132883, 0.7979661433090084]
+}

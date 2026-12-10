@@ -1,0 +1,7 @@
+{
+  "group": "arm",
+  "targets": {
+    "shoulder": 0.1,
+    "elbow": 0.1
+  }
+}

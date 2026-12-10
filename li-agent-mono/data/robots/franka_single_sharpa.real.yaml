@@ -1,0 +1,27 @@
+robot_type: franka_single_sharpa
+robot_id: expo_ft_left_sharpa
+device_id: franka:172.16.0.3
+control_hz: 30.0
+use_sim_time: false
+max_state_age_s: 0.3
+max_image_age_s: 0.5
+startup_timeout_s: 30.0
+hold_timeout_s: 0.5
+left_arm:
+  state_topic: /left/franka/joint_states
+  action: /left/left_arm_controller/follow_joint_trajectory
+  max_velocity: 1.0
+cameras:
+  cam0:
+    topic: /cam0/color/image_raw
+    height: 400
+    width: 640
+  cam1:
+    topic: /cam1/color/image_raw
+    height: 530
+    width: 848
+hand_device_id: sharpa:C5549534C555
+left_hand:
+  state_topic: /sharpa/left/joint_states
+  command_topic: /sharpa/left/command
+  hold_tolerance: 0.01

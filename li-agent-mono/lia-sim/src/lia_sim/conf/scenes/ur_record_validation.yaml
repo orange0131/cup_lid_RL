@@ -1,0 +1,20 @@
+name: ur_record_validation
+# Lia free-space scene for the ported UR robots and robosuite control demo.
+# No upstream manipulation benchmark scoring is claimed.
+entities:
+  - name: floor
+    size: [3.0, 3.0, 0.05]
+    position: [0.0, 0.0, -0.025]
+    color: [0.2, 0.2, 0.2]
+  - name: evidence_cube
+    size: [0.04, 0.04, 0.04]
+    position: [0.8, 0.3, 0.15]
+    position_range: [[-0.05, 0.05], [-0.05, 0.05], [0.0, 0.0]]
+    dynamic: true
+    color: [0.8, 0.15, 0.1]
+cameras:
+  - name: overview
+    position: [2.0, -2.0, 1.6]
+    target: [0.0, 0.0, 0.5]
+    width: 640
+    height: 480

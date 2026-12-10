@@ -1,0 +1,116 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="lia_dual_fr3_sharpa">
+  <xacro:include filename="$(find lia_robot_description)/srdf/dual_fr3.srdf.xacro"/>
+  <group name="left_hand">
+    <joint name="left_thumb_CMC_FE"/>
+    <joint name="left_thumb_CMC_AA"/>
+    <joint name="left_thumb_MCP_FE"/>
+    <joint name="left_thumb_MCP_AA"/>
+    <joint name="left_thumb_IP"/>
+    <joint name="left_index_MCP_FE"/>
+    <joint name="left_index_MCP_AA"/>
+    <joint name="left_index_PIP"/>
+    <joint name="left_index_DIP"/>
+    <joint name="left_middle_MCP_FE"/>
+    <joint name="left_middle_MCP_AA"/>
+    <joint name="left_middle_PIP"/>
+    <joint name="left_middle_DIP"/>
+    <joint name="left_ring_MCP_FE"/>
+    <joint name="left_ring_MCP_AA"/>
+    <joint name="left_ring_PIP"/>
+    <joint name="left_ring_DIP"/>
+    <joint name="left_pinky_CMC"/>
+    <joint name="left_pinky_MCP_FE"/>
+    <joint name="left_pinky_MCP_AA"/>
+    <joint name="left_pinky_PIP"/>
+    <joint name="left_pinky_DIP"/>
+  </group>
+  <disable_collisions link1="left_hand_C_MC" link2="left_thumb_CMC_VL" reason="Adjacent"/>
+  <disable_collisions link1="left_thumb_CMC_VL" link2="left_thumb_MC" reason="Adjacent"/>
+  <disable_collisions link1="left_thumb_MC" link2="left_thumb_MCP_VL" reason="Adjacent"/>
+  <disable_collisions link1="left_thumb_MCP_VL" link2="left_thumb_PP" reason="Adjacent"/>
+  <disable_collisions link1="left_thumb_PP" link2="left_thumb_DP" reason="Adjacent"/>
+  <disable_collisions link1="left_thumb_DP" link2="left_thumb_elastomer" reason="Adjacent"/>
+  <disable_collisions link1="left_thumb_elastomer" link2="left_thumb_fingertip" reason="Adjacent"/>
+  <disable_collisions link1="left_hand_C_MC" link2="left_index_MCP_VL" reason="Adjacent"/>
+  <disable_collisions link1="left_index_MCP_VL" link2="left_index_PP" reason="Adjacent"/>
+  <disable_collisions link1="left_index_PP" link2="left_index_MP" reason="Adjacent"/>
+  <disable_collisions link1="left_index_MP" link2="left_index_DP" reason="Adjacent"/>
+  <disable_collisions link1="left_index_DP" link2="left_index_elastomer" reason="Adjacent"/>
+  <disable_collisions link1="left_index_elastomer" link2="left_index_fingertip" reason="Adjacent"/>
+  <disable_collisions link1="left_hand_C_MC" link2="left_middle_MCP_VL" reason="Adjacent"/>
+  <disable_collisions link1="left_middle_MCP_VL" link2="left_middle_PP" reason="Adjacent"/>
+  <disable_collisions link1="left_middle_PP" link2="left_middle_MP" reason="Adjacent"/>
+  <disable_collisions link1="left_middle_MP" link2="left_middle_DP" reason="Adjacent"/>
+  <disable_collisions link1="left_middle_DP" link2="left_middle_elastomer" reason="Adjacent"/>
+  <disable_collisions link1="left_middle_elastomer" link2="left_middle_fingertip" reason="Adjacent"/>
+  <disable_collisions link1="left_hand_C_MC" link2="left_ring_MCP_VL" reason="Adjacent"/>
+  <disable_collisions link1="left_ring_MCP_VL" link2="left_ring_PP" reason="Adjacent"/>
+  <disable_collisions link1="left_ring_PP" link2="left_ring_MP" reason="Adjacent"/>
+  <disable_collisions link1="left_ring_MP" link2="left_ring_DP" reason="Adjacent"/>
+  <disable_collisions link1="left_ring_DP" link2="left_ring_elastomer" reason="Adjacent"/>
+  <disable_collisions link1="left_ring_elastomer" link2="left_ring_fingertip" reason="Adjacent"/>
+  <disable_collisions link1="left_hand_C_MC" link2="left_pinky_MC" reason="Adjacent"/>
+  <disable_collisions link1="left_pinky_MC" link2="left_pinky_MCP_VL" reason="Adjacent"/>
+  <disable_collisions link1="left_pinky_MCP_VL" link2="left_pinky_PP" reason="Adjacent"/>
+  <disable_collisions link1="left_pinky_PP" link2="left_pinky_MP" reason="Adjacent"/>
+  <disable_collisions link1="left_pinky_MP" link2="left_pinky_DP" reason="Adjacent"/>
+  <disable_collisions link1="left_pinky_DP" link2="left_pinky_elastomer" reason="Adjacent"/>
+  <disable_collisions link1="left_pinky_elastomer" link2="left_pinky_fingertip" reason="Adjacent"/>
+  <group name="right_hand">
+    <joint name="right_thumb_CMC_FE"/>
+    <joint name="right_thumb_CMC_AA"/>
+    <joint name="right_thumb_MCP_FE"/>
+    <joint name="right_thumb_MCP_AA"/>
+    <joint name="right_thumb_IP"/>
+    <joint name="right_index_MCP_FE"/>
+    <joint name="right_index_MCP_AA"/>
+    <joint name="right_index_PIP"/>
+    <joint name="right_index_DIP"/>
+    <joint name="right_middle_MCP_FE"/>
+    <joint name="right_middle_MCP_AA"/>
+    <joint name="right_middle_PIP"/>
+    <joint name="right_middle_DIP"/>
+    <joint name="right_ring_MCP_FE"/>
+    <joint name="right_ring_MCP_AA"/>
+    <joint name="right_ring_PIP"/>
+    <joint name="right_ring_DIP"/>
+    <joint name="right_pinky_CMC"/>
+    <joint name="right_pinky_MCP_FE"/>
+    <joint name="right_pinky_MCP_AA"/>
+    <joint name="right_pinky_PIP"/>
+    <joint name="right_pinky_DIP"/>
+  </group>
+  <disable_collisions link1="right_hand_C_MC" link2="right_thumb_CMC_VL" reason="Adjacent"/>
+  <disable_collisions link1="right_thumb_CMC_VL" link2="right_thumb_MC" reason="Adjacent"/>
+  <disable_collisions link1="right_thumb_MC" link2="right_thumb_MCP_VL" reason="Adjacent"/>
+  <disable_collisions link1="right_thumb_MCP_VL" link2="right_thumb_PP" reason="Adjacent"/>
+  <disable_collisions link1="right_thumb_PP" link2="right_thumb_DP" reason="Adjacent"/>
+  <disable_collisions link1="right_thumb_DP" link2="right_thumb_elastomer" reason="Adjacent"/>
+  <disable_collisions link1="right_thumb_elastomer" link2="right_thumb_fingertip" reason="Adjacent"/>
+  <disable_collisions link1="right_hand_C_MC" link2="right_index_MCP_VL" reason="Adjacent"/>
+  <disable_collisions link1="right_index_MCP_VL" link2="right_index_PP" reason="Adjacent"/>
+  <disable_collisions link1="right_index_PP" link2="right_index_MP" reason="Adjacent"/>
+  <disable_collisions link1="right_index_MP" link2="right_index_DP" reason="Adjacent"/>
+  <disable_collisions link1="right_index_DP" link2="right_index_elastomer" reason="Adjacent"/>
+  <disable_collisions link1="right_index_elastomer" link2="right_index_fingertip" reason="Adjacent"/>
+  <disable_collisions link1="right_hand_C_MC" link2="right_middle_MCP_VL" reason="Adjacent"/>
+  <disable_collisions link1="right_middle_MCP_VL" link2="right_middle_PP" reason="Adjacent"/>
+  <disable_collisions link1="right_middle_PP" link2="right_middle_MP" reason="Adjacent"/>
+  <disable_collisions link1="right_middle_MP" link2="right_middle_DP" reason="Adjacent"/>
+  <disable_collisions link1="right_middle_DP" link2="right_middle_elastomer" reason="Adjacent"/>
+  <disable_collisions link1="right_middle_elastomer" link2="right_middle_fingertip" reason="Adjacent"/>
+  <disable_collisions link1="right_hand_C_MC" link2="right_ring_MCP_VL" reason="Adjacent"/>
+  <disable_collisions link1="right_ring_MCP_VL" link2="right_ring_PP" reason="Adjacent"/>
+  <disable_collisions link1="right_ring_PP" link2="right_ring_MP" reason="Adjacent"/>
+  <disable_collisions link1="right_ring_MP" link2="right_ring_DP" reason="Adjacent"/>
+  <disable_collisions link1="right_ring_DP" link2="right_ring_elastomer" reason="Adjacent"/>
+  <disable_collisions link1="right_ring_elastomer" link2="right_ring_fingertip" reason="Adjacent"/>
+  <disable_collisions link1="right_hand_C_MC" link2="right_pinky_MC" reason="Adjacent"/>
+  <disable_collisions link1="right_pinky_MC" link2="right_pinky_MCP_VL" reason="Adjacent"/>
+  <disable_collisions link1="right_pinky_MCP_VL" link2="right_pinky_PP" reason="Adjacent"/>
+  <disable_collisions link1="right_pinky_PP" link2="right_pinky_MP" reason="Adjacent"/>
+  <disable_collisions link1="right_pinky_MP" link2="right_pinky_DP" reason="Adjacent"/>
+  <disable_collisions link1="right_pinky_DP" link2="right_pinky_elastomer" reason="Adjacent"/>
+  <disable_collisions link1="right_pinky_elastomer" link2="right_pinky_fingertip" reason="Adjacent"/>
+</robot>

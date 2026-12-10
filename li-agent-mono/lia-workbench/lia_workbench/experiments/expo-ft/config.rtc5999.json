@@ -1,0 +1,28 @@
+{
+  "mode": "probe",
+  "execution_mode": "timed_trajectory",
+  "arm_backend": "streaming_impedance",
+  "teleop_backend": "streaming_impedance",
+  "robot_config": "data/robots/franka_single.real.yaml",
+  "policy_uri": "ws://127.0.0.1:8000",
+  "inference_timeout_s": 35.0,
+  "policy": {
+    "checkpoint_ref": "/home/litchi/ZH/remote-2/checkpoints/pi05_single_RTC",
+    "config_name": "pi05_single_franka_cup_fullft_v1_20hz_delta",
+    "asset_id": "pi05-norm-bb6b193ae9f18089d097c07a32ed889d9fdf7422f37bef5832e44bcc0ef7e474",
+    "horizon": 50,
+    "speed_scale": 1.0,
+    "refill_ratio": 0.8,
+    "min_infer_interval_s": 0.05,
+    "min_keep_steps": 8,
+    "handoff_blend_steps": 4,
+    "max_chunk_age_s": 1.5,
+    "starvation_timeout_s": 3.0,
+    "execute_steps": 8,
+    "lead_time_s": 0.05
+  },
+  "dataset_root": "/home/litchi/ZH/remote-2/datasets-pi05/cap_lerobot_v2.1",
+  "local_rtc": true,
+  "episode_steps": 1200,
+  "assisted_episode_steps": 1200
+}

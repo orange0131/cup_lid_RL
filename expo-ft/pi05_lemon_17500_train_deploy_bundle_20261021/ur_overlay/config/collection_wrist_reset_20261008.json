@@ -1,0 +1,24 @@
+{
+  "profile_id": "wrist_reset_20261008",
+  "camera_change": "Both wrist cameras repositioned on 2026-10-08; keep separate from previous recordings.",
+  "local_rosbag_root": "/home/descfly/Desktop/Lemon_move_wrist_reset_20261008",
+  "conversion_config": "/home/descfly/Convert_data/configs/lemon_move_wrist_reset_20261008.yaml",
+  "remote_host": "user@192.168.10.202",
+  "remote_rosbag_root": "/data/data-fruits/real/scoop-lemon/camera_setups/wrist_reset_20261008/rosbag",
+  "state_dir": "/home/descfly/Convert_data/outputs/wrist_reset_20261008_pipeline",
+  "settle_seconds": 5,
+  "poll_seconds": 10,
+  "retry_seconds": 15,
+  "minimum_retained_frame_ratio": 0.9,
+  "recording": {
+    "excluded_topics": [
+      "/cam0/depth/points"
+    ],
+    "max_cache_size": 1073741824,
+    "polling_interval_ms": 50,
+    "settle_seconds": 1,
+    "min_free_gb": 30,
+    "stop_free_gb": 10
+  },
+  "minimum_training_segment_frames": 50
+}

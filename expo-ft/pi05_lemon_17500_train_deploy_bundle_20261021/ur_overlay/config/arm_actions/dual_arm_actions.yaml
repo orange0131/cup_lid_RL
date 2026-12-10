@@ -1,0 +1,73 @@
+schema_version: 1
+robots:
+  left:
+    side: left
+    model: ur5e
+    ip: 172.16.0.8
+    serial: '31255700115'
+    unit: deg
+  right:
+    side: right
+    model: ur5e
+    ip: 172.16.0.5
+    serial: '31255700116'
+    unit: deg
+actions:
+  SAFE:
+    description: ''
+    updated_at: '2026-09-21T08:10:04.288023+00:00'
+    default_velocity_deg_s: 2.0
+    points:
+    - left:
+      - -11.997053
+      - -73.163194
+      - -135.918975
+      - -26.129194
+      - 116.461323
+      - 146.222561
+      right:
+      - -35.599619
+      - -139.704943
+      - 137.716056
+      - 301.834528
+      - 3.545428
+      - -108.305781
+  REPLAY_START_20261008_103523:
+    description: GELLO rosbag gello_follow_20261008_103523 的双臂回放起点；取自 records/follow_check_raw_20261008_105524_963520/report.json
+      的 source.*.start_deg。单位度，仅机械臂；执行前核对路径与手部姿态。
+    updated_at: '2026-10-08T03:02:09.073793+00:00'
+    default_velocity_deg_s: 2.0
+    points:
+    - left:
+      - -11.997928
+      - -73.163497
+      - -135.918265
+      - -26.13028
+      - 116.461815
+      - 146.223449
+      right:
+      - -35.600493
+      - -139.70512
+      - 137.715509
+      - 301.83423
+      - 3.545226
+      - -108.306779
+  推理最佳pos:
+    description: ''
+    updated_at: '2026-10-12T06:01:44.538252+00:00'
+    default_velocity_deg_s: 2.0
+    points:
+    - left:
+      - -12.803507
+      - -87.87209
+      - -121.369784
+      - -15.61745
+      - 130.780214
+      - 158.225485
+      right:
+      - -33.309894
+      - -143.176756
+      - 127.939596
+      - 296.091609
+      - 1.597951
+      - -103.106012

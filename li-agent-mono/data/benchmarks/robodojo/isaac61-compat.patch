@@ -1,0 +1,310 @@
+--- a/env/environment/base_env.py
++++ b/env/environment/base_env.py
+@@ -7,7 +7,7 @@
+ from isaaclab_tasks.utils import parse_env_cfg  # this need dynamic import
+ from isaacsim.core.utils.stage import get_current_stage
+ from omegaconf import DictConfig, OmegaConf
+-from omni.physx import acquire_physx_interface
++from omni.physx import get_physx_interface
+ 
+ from env.environment.isaac.isaac_rl_env import IsaacRLEnv
+ from env.seeding import seed_everywhere
+@@ -193,7 +193,7 @@
+         This function will be called after simulation context is created
+         """
+         # enable cpu garment and deformable
+-        self.physics_interface = acquire_physx_interface()
++        self.physics_interface = get_physx_interface()
+         self.physics_interface.overwrite_gpu_setting(1)
+ 
+         # expose physics context
+--- a/env/scene_manager/objects/fluid.py
++++ b/env/scene_manager/objects/fluid.py
+@@ -4,7 +4,7 @@
+ from isaacsim.core.utils.prims import delete_prim, is_prim_path_valid
+ from isaacsim.core.utils.stage import add_reference_to_stage, get_current_stage
+ from isaacsim.core.utils.string import find_unique_string_name
+-from isaacsim.replicator.behavior.utils.scene_utils import create_mdl_material
++from env.scene_manager.objects.mdl_material import create_mdl_material, add_pbd_particle_material
+ import numpy as np
+ from omegaconf import DictConfig, ListConfig
+ import omni.kit.commands
+@@ -201,7 +201,7 @@
+         create_mdl_material(material_url, material_name, color_material_path)
+ 
+         inst_particle_material_cfg = self.physics_cfg.get("particle_material", {})
+-        particleUtils.add_pbd_particle_material(
++        add_pbd_particle_material(
+             stage=self.stage,
+             path=color_material_path,
+             adhesion=inst_particle_material_cfg.get("adhesion"),
+--- a/env/scene_manager/objects/ground.py
++++ b/env/scene_manager/objects/ground.py
+@@ -14,7 +14,7 @@
+ )
+ from isaacsim.core.utils.stage import get_current_stage
+ from isaacsim.core.utils.string import find_unique_string_name
+-from isaacsim.replicator.behavior.utils.scene_utils import create_mdl_material
++from env.scene_manager.objects.mdl_material import create_mdl_material
+ import numpy as np
+ from omegaconf import DictConfig
+ import omni.kit.commands
+--- /dev/null
++++ b/env/scene_manager/objects/mdl_material.py
+@@ -0,0 +1,43 @@
++# SPDX-FileCopyrightText: Copyright (c) 2024-2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
++# SPDX-License-Identifier: Apache-2.0
++#
++# Licensed under the Apache License, Version 2.0 (the "License");
++# you may not use this file except in compliance with the License.
++# You may obtain a copy of the License at
++#
++# http://www.apache.org/licenses/LICENSE-2.0
++#
++# Unless required by applicable law or agreed to in writing, software
++# distributed under the License is distributed on an "AS IS" BASIS,
++# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++# See the License for the specific language governing permissions and
++# limitations under the License.
++
++# Retained Isaac Sim 5.1 helper, removed from SDK 6.
++import omni.kit.commands
++import omni.usd
++from omni.physx.scripts import particleUtils
++from pxr import Sdf, UsdShade
++
++
++def create_mdl_material(mtl_url: str, mtl_name: str, mtl_path: str) -> UsdShade.Material:
++    """Creates an MDL material at the given path with the specified URL and name."""
++    omni.kit.commands.execute("CreateMdlMaterialPrim", mtl_url=mtl_url, mtl_name=mtl_name, mtl_path=mtl_path)
++    stage = omni.usd.get_context().get_stage()
++    mtl_prim = stage.GetPrimAtPath(mtl_path)
++    shader = UsdShade.Shader(omni.usd.get_shader_from_material(mtl_prim, get_prim=True))
++
++    # Create various material inputs
++    shader.CreateInput("diffuse_texture", Sdf.ValueTypeNames.Asset)
++    shader.CreateInput("project_uvw", Sdf.ValueTypeNames.Bool)
++    shader.CreateInput("texture_scale", Sdf.ValueTypeNames.Float2)
++    shader.CreateInput("texture_rotate", Sdf.ValueTypeNames.Float)
++
++    return UsdShade.Material(mtl_prim)
++
++
++def add_pbd_particle_material(*, drag=None, lift=None, **kwargs):
++    """Retain unset official fluid coefficients; reject removed physics inputs."""
++    if drag is not None or lift is not None:
++        raise ValueError("SDK 6 removed particle-material drag/lift; non-null coefficients are unsupported")
++    return particleUtils.add_pbd_particle_material(**kwargs)
+--- a/env/scene_manager/objects/rigid.py
++++ b/env/scene_manager/objects/rigid.py
+@@ -13,6 +13,7 @@
+ import torch
+ 
+ from env.scene_manager.layout_manager import LayoutManager
++from env.scene_manager.objects.rigid_body import normalize_rigid_object
+ 
+ 
+ class RigidObject(SingleRigidPrim, SingleGeometryPrim):
+@@ -43,6 +44,7 @@
+             raise RuntimeError(error_message)
+ 
+         """Initialize a rigid body object with geometry and physics properties."""
++        normalize_rigid_object(prim)
+         self.stage = prim.GetStage()
+         self._prim_path = prim_path
+         prim_path_parts = prim_path.split("/")
+--- /dev/null
++++ b/env/scene_manager/objects/rigid_body.py
+@@ -0,0 +1,19 @@
++"""Make the official single rigid object own its descendant colliders on SDK 6."""
++from pxr import Usd, UsdPhysics
++
++
++def normalize_rigid_object(prim):
++    descendants = list(Usd.PrimRange(prim))
++    # Robot/articulation assets have independent dynamics and are never flattened.
++    if any(child.IsA(UsdPhysics.Joint) for child in descendants):
++        raise ValueError("An articulated asset cannot be loaded as one RigidObject")
++    for child in descendants:
++        # CAD-exported single rigid objects can carry jointless articulation
++        # annotations. Remove them before SDK 6 creates a GPU articulation.
++        if child.HasAPI(UsdPhysics.ArticulationRootAPI):
++            if not child.RemoveAPI(UsdPhysics.ArticulationRootAPI):
++                raise ValueError("Could not remove a jointless articulation annotation")
++        # Keep transforms, mesh collision schemas and the source USD intact.
++        # RoboDojo applies its configured mass/material to the parent body.
++        if child != prim and child.HasAPI(UsdPhysics.RigidBodyAPI) and not child.RemoveAPI(UsdPhysics.RigidBodyAPI):
++            raise ValueError("Could not remove a nested rigid body from the stage")
+--- a/env/scene_manager/objects/table.py
++++ b/env/scene_manager/objects/table.py
+@@ -14,7 +14,7 @@
+ )
+ import isaacsim.core.utils.stage as stage_utils
+ from isaacsim.core.utils.string import find_unique_string_name
+-from isaacsim.replicator.behavior.utils.scene_utils import create_mdl_material
++from env.scene_manager.objects.mdl_material import create_mdl_material
+ import numpy as np
+ import omni.kit.commands
+ from omni.physx.scripts import physicsUtils
+--- a/third_party/IsaacLab/source/isaaclab/isaaclab/assets/articulation/articulation.py
++++ b/third_party/IsaacLab/source/isaaclab/isaaclab/assets/articulation/articulation.py
+@@ -16,7 +16,7 @@
+ import warp as wp
+ from prettytable import PrettyTable
+ 
+-import omni.physics.tensors.impl.api as physx
++import omni.physics.tensors.api as physx
+ from isaacsim.core.simulation_manager import SimulationManager
+ from pxr import PhysxSchema, UsdPhysics
+ 
+--- a/third_party/IsaacLab/source/isaaclab/isaaclab/assets/articulation/articulation_data.py
++++ b/third_party/IsaacLab/source/isaaclab/isaaclab/assets/articulation/articulation_data.py
+@@ -8,7 +8,7 @@
+ 
+ import torch
+ 
+-import omni.physics.tensors.impl.api as physx
++import omni.physics.tensors.api as physx
+ from isaacsim.core.simulation_manager import SimulationManager
+ 
+ import isaaclab.utils.math as math_utils
+--- a/third_party/IsaacLab/source/isaaclab/isaaclab/assets/deformable_object/deformable_object.py
++++ b/third_party/IsaacLab/source/isaaclab/isaaclab/assets/deformable_object/deformable_object.py
+@@ -11,7 +11,7 @@
+ 
+ import torch
+ 
+-import omni.physics.tensors.impl.api as physx
++import omni.physics.tensors.api as physx
+ from isaacsim.core.simulation_manager import SimulationManager
+ from pxr import PhysxSchema, UsdShade
+ 
+--- a/third_party/IsaacLab/source/isaaclab/isaaclab/assets/deformable_object/deformable_object_data.py
++++ b/third_party/IsaacLab/source/isaaclab/isaaclab/assets/deformable_object/deformable_object_data.py
+@@ -3,11 +3,13 @@
+ #
+ # SPDX-License-Identifier: BSD-3-Clause
+ 
++from __future__ import annotations
++
+ import weakref
+ 
+ import torch
+ 
+-import omni.physics.tensors.impl.api as physx
++import omni.physics.tensors.api as physx
+ 
+ import isaaclab.utils.math as math_utils
+ from isaaclab.utils.buffers import TimestampedBuffer
+--- a/third_party/IsaacLab/source/isaaclab/isaaclab/assets/rigid_object/rigid_object.py
++++ b/third_party/IsaacLab/source/isaaclab/isaaclab/assets/rigid_object/rigid_object.py
+@@ -12,7 +12,7 @@
+ import torch
+ import warp as wp
+ 
+-import omni.physics.tensors.impl.api as physx
++import omni.physics.tensors.api as physx
+ from isaacsim.core.simulation_manager import SimulationManager
+ from pxr import UsdPhysics
+ 
+--- a/third_party/IsaacLab/source/isaaclab/isaaclab/assets/rigid_object/rigid_object_data.py
++++ b/third_party/IsaacLab/source/isaaclab/isaaclab/assets/rigid_object/rigid_object_data.py
+@@ -7,7 +7,7 @@
+ 
+ import torch
+ 
+-import omni.physics.tensors.impl.api as physx
++import omni.physics.tensors.api as physx
+ 
+ import isaaclab.utils.math as math_utils
+ from isaaclab.sim.utils.stage import get_current_stage_id
+--- a/third_party/IsaacLab/source/isaaclab/isaaclab/assets/rigid_object_collection/rigid_object_collection.py
++++ b/third_party/IsaacLab/source/isaaclab/isaaclab/assets/rigid_object_collection/rigid_object_collection.py
+@@ -13,7 +13,7 @@
+ import torch
+ import warp as wp
+ 
+-import omni.physics.tensors.impl.api as physx
++import omni.physics.tensors.api as physx
+ from isaacsim.core.simulation_manager import SimulationManager
+ from pxr import UsdPhysics
+ 
+--- a/third_party/IsaacLab/source/isaaclab/isaaclab/assets/rigid_object_collection/rigid_object_collection_data.py
++++ b/third_party/IsaacLab/source/isaaclab/isaaclab/assets/rigid_object_collection/rigid_object_collection_data.py
+@@ -7,7 +7,7 @@
+ 
+ import torch
+ 
+-import omni.physics.tensors.impl.api as physx
++import omni.physics.tensors.api as physx
+ 
+ import isaaclab.utils.math as math_utils
+ from isaaclab.sim.utils.stage import get_current_stage_id
+--- a/third_party/IsaacLab/source/isaaclab/isaaclab/envs/mdp/events.py
++++ b/third_party/IsaacLab/source/isaaclab/isaaclab/envs/mdp/events.py
+@@ -22,7 +22,7 @@
+ import torch
+ 
+ import carb
+-import omni.physics.tensors.impl.api as physx
++import omni.physics.tensors.api as physx
+ from isaacsim.core.utils.extensions import enable_extension
+ from pxr import Gf, Sdf, UsdGeom, Vt
+ 
+--- a/third_party/IsaacLab/source/isaaclab/isaaclab/sensors/contact_sensor/contact_sensor.py
++++ b/third_party/IsaacLab/source/isaaclab/isaaclab/sensors/contact_sensor/contact_sensor.py
+@@ -14,7 +14,7 @@
+ import torch
+ 
+ import carb
+-import omni.physics.tensors.impl.api as physx
++import omni.physics.tensors.api as physx
+ from isaacsim.core.simulation_manager import SimulationManager
+ from pxr import PhysxSchema
+ 
+--- a/third_party/IsaacLab/source/isaaclab/isaaclab/sensors/ray_caster/multi_mesh_ray_caster.py
++++ b/third_party/IsaacLab/source/isaaclab/isaaclab/sensors/ray_caster/multi_mesh_ray_caster.py
+@@ -15,7 +15,7 @@
+ import trimesh
+ import warp as wp
+ 
+-import omni.physics.tensors.impl.api as physx
++import omni.physics.tensors.api as physx
+ 
+ import isaaclab.sim as sim_utils
+ from isaaclab.sim.views import XformPrimView
+--- a/third_party/IsaacLab/source/isaaclab/isaaclab/sensors/ray_caster/ray_cast_utils.py
++++ b/third_party/IsaacLab/source/isaaclab/isaaclab/sensors/ray_caster/ray_cast_utils.py
+@@ -9,7 +9,7 @@
+ 
+ import torch
+ 
+-import omni.physics.tensors.impl.api as physx
++import omni.physics.tensors.api as physx
+ 
+ from isaaclab.sim.views import XformPrimView
+ from isaaclab.utils.math import convert_quat
+--- a/third_party/IsaacLab/source/isaaclab/isaaclab/sim/simulation_context.py
++++ b/third_party/IsaacLab/source/isaaclab/isaaclab/sim/simulation_context.py
+@@ -637,7 +637,7 @@
+     async def reset_async(self, soft: bool = False):
+         # need to load all "physics" information from the USD file
+         if not soft:
+-            omni.physx.acquire_physx_interface().force_load_physics_from_usd()
++            omni.physx.get_physx_interface().force_load_physics_from_usd()
+         # play the simulation
+         await super().reset_async(soft=soft)
+ 
+--- a/third_party/IsaacLab/source/isaaclab/isaaclab/sim/utils/prims.py
++++ b/third_party/IsaacLab/source/isaaclab/isaaclab/sim/utils/prims.py
+@@ -868,7 +868,9 @@
+     # check if prim has collision applied on it
+     has_physics_scene_api = prim.HasAPI(PhysxSchema.PhysxSceneAPI)
+     has_collider = prim.HasAPI(UsdPhysics.CollisionAPI)
+-    has_deformable_body = prim.HasAPI(PhysxSchema.PhysxDeformableBodyAPI)
++    if "PhysxDeformableBodyAPI" in prim.GetAppliedSchemas():
++        raise NotImplementedError("Isaac 6 removed the legacy PhysX deformable body API")
++    has_deformable_body = False
+     has_particle_system = prim.IsA(PhysxSchema.PhysxParticleSystem)
+     if not (has_physics_scene_api or has_collider or has_deformable_body or has_particle_system):
+         logger.debug(

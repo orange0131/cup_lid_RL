@@ -1,0 +1,5 @@
+{
+  "robot_profile": "left_fr3_sharpa_position_v2",
+  "robot_config": "data/robots/franka_single_sharpa.real.yaml",
+  "teleop_backend": "streaming_impedance"
+}

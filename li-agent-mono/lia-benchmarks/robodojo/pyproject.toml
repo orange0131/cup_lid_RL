@@ -1,0 +1,27 @@
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[project]
+name = "lia-benchmark-robodojo"
+version = "0.1.0"
+description = "Native RoboDojo benchmark adapter and recorded evaluation for Lia"
+requires-python = ">=3.10"
+dependencies = ["lia-workbench>=0.1.0", "inspect-robots==0.59.0", "numpy>=1.26,<3", "omegaconf>=2.3,<3", "PyYAML>=6,<7"]
+
+[project.optional-dependencies]
+setup = ["huggingface-hub==1.32.0"]
+
+[project.scripts]
+lia-robodojo = "lia_robodojo.cli:main"
+
+[project.entry-points."inspect_robots.embodiments"]
+robodojo = "lia_robodojo.embodiment:robodojo"
+[project.entry-points."inspect_robots.tasks"]
+robodojo = "lia_robodojo.task:robodojo"
+[project.entry-points."inspect_robots.scorers"]
+robodojo_partial_score = "lia_robodojo.scoring:partial_score"
+robodojo_success = "lia_robodojo.scoring:success"
+
+[tool.hatch.build.targets.wheel]
+packages = ["lia_robodojo"]

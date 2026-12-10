@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Opt in for the real workcell's large images. Do not use for localhost-only fixtures. -->
+<profiles xmlns="http://www.eprosima.com/XMLSchemas/fastRTPS_Profiles">
+  <transport_descriptors>
+    <transport_descriptor>
+      <transport_id>lia_buffered_udp</transport_id>
+      <type>UDPv4</type>
+      <receiveBufferSize>4194304</receiveBufferSize>
+    </transport_descriptor>
+    <transport_descriptor>
+      <transport_id>lia_shm</transport_id>
+      <type>SHM</type>
+      <segment_size>134217728</segment_size>
+    </transport_descriptor>
+  </transport_descriptors>
+  <participant profile_name="lia_camera_buffers" is_default_profile="true">
+    <rtps>
+      <userTransports>
+        <transport_id>lia_buffered_udp</transport_id>
+        <transport_id>lia_shm</transport_id>
+      </userTransports>
+      <useBuiltinTransports>false</useBuiltinTransports>
+    </rtps>
+  </participant>
+</profiles>

@@ -1,0 +1,10 @@
+/**:
+  ros__parameters:
+    state_publish_rate_hz: 200.0
+    mit_kp: 3.0
+    mit_kd: 0.05
+    effort_limit: 1.5
+    auto_enable: true
+    enable_timeout_sec: 5.0
+    require_all_joints_online: true
+    enable_sdk_bridge: false

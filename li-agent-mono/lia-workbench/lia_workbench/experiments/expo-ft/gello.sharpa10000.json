@@ -1,0 +1,11 @@
+{
+  "repository": "/home/litchi/文档/ChatGPT/gello遥操/Franka_Gello_Sharpa_armhand_-_-",
+  "gello_config": "/home/litchi/expo-ft/li-agent-mono/lia-workbench/lia_workbench/experiments/expo-ft/gello.ftb8hjz1.yaml",
+  "pedal_device": "/dev/input/by-id/usb-PCsensor_FootSwitch-event-kbd",
+  "pedal_codes": {
+    "takeover": 30,
+    "finish": 48,
+    "resume": 46
+  },
+  "glove_topic": "/teleop/sharpa/left/target"
+}

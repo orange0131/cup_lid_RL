@@ -1,0 +1,612 @@
+{
+  "schema_version": 1,
+  "robot_urdf": "../assets/robots/lychee_dual_fr3_lsharpa_rg20/lychee_dual_fr3_lsharpa_rg20.urdf",
+  "gravity_compensation": true,
+  "self_collision": false,
+  "joints": [
+    {
+      "name": "left_fr3v2_joint1",
+      "lower": -2.9007400166666666,
+      "upper": 2.9007400166666666,
+      "initial": 1.9351048469543457,
+      "kp": 600.0,
+      "kd": 50.0,
+      "effort_limit": 87.0
+    },
+    {
+      "name": "left_fr3v2_joint2",
+      "lower": -1.8360900166666667,
+      "upper": 1.8360900166666667,
+      "initial": 0.11185487359762192,
+      "kp": 600.0,
+      "kd": 50.0,
+      "effort_limit": 87.0
+    },
+    {
+      "name": "left_fr3v2_joint3",
+      "lower": -2.9007400166666666,
+      "upper": 2.9007400166666666,
+      "initial": -2.6203994750976562,
+      "kp": 600.0,
+      "kd": 50.0,
+      "effort_limit": 87.0
+    },
+    {
+      "name": "left_fr3v2_joint4",
+      "lower": -3.077020016666667,
+      "upper": -0.11693708333333333,
+      "initial": -2.4487881660461426,
+      "kp": 500.0,
+      "kd": 35.0,
+      "effort_limit": 87.0
+    },
+    {
+      "name": "left_fr3v2_joint5",
+      "lower": -2.87630335,
+      "upper": 2.87630335,
+      "initial": 1.039502739906311,
+      "kp": 250.0,
+      "kd": 20.0,
+      "effort_limit": 12.0
+    },
+    {
+      "name": "left_fr3v2_joint6",
+      "lower": 0.43982265,
+      "upper": 4.62163335,
+      "initial": 2.1396901607513428,
+      "kp": 150.0,
+      "kd": 15.0,
+      "effort_limit": 12.0
+    },
+    {
+      "name": "left_fr3v2_joint7",
+      "lower": -3.05083335,
+      "upper": 3.05083335,
+      "initial": -0.39514443278312683,
+      "kp": 80.0,
+      "kd": 10.0,
+      "effort_limit": 12.0
+    },
+    {
+      "name": "right_fr3v2_joint1",
+      "lower": -2.9007400166666666,
+      "upper": 2.9007400166666666,
+      "initial": 0.4850245238795095,
+      "kp": 600.0,
+      "kd": 50.0,
+      "effort_limit": 87.0
+    },
+    {
+      "name": "right_fr3v2_joint2",
+      "lower": -1.8360900166666667,
+      "upper": 1.8360900166666667,
+      "initial": 0.01968105665025678,
+      "kp": 600.0,
+      "kd": 50.0,
+      "effort_limit": 87.0
+    },
+    {
+      "name": "right_fr3v2_joint3",
+      "lower": -2.9007400166666666,
+      "upper": 2.9007400166666666,
+      "initial": 0.016910719223136597,
+      "kp": 600.0,
+      "kd": 50.0,
+      "effort_limit": 87.0
+    },
+    {
+      "name": "right_fr3v2_joint4",
+      "lower": -3.077020016666667,
+      "upper": -0.11693708333333333,
+      "initial": -2.59055531676126,
+      "kp": 500.0,
+      "kd": 35.0,
+      "effort_limit": 87.0
+    },
+    {
+      "name": "right_fr3v2_joint5",
+      "lower": -2.87630335,
+      "upper": 2.87630335,
+      "initial": -1.2870168186035842,
+      "kp": 250.0,
+      "kd": 20.0,
+      "effort_limit": 12.0
+    },
+    {
+      "name": "right_fr3v2_joint6",
+      "lower": 0.43982265,
+      "upper": 4.62163335,
+      "initial": 2.3710898588525975,
+      "kp": 150.0,
+      "kd": 15.0,
+      "effort_limit": 12.0
+    },
+    {
+      "name": "right_fr3v2_joint7",
+      "lower": -3.05083335,
+      "upper": 3.05083335,
+      "initial": -1.1093930178640659,
+      "kp": 80.0,
+      "kd": 10.0,
+      "effort_limit": 12.0
+    },
+    {
+      "name": "left_thumb_CMC_FE",
+      "lower": -0.1745,
+      "upper": 1.9199,
+      "initial": 0.0,
+      "kp": 6.954561717,
+      "kd": 0.240986049,
+      "effort_limit": 3.3
+    },
+    {
+      "name": "left_thumb_CMC_AA",
+      "lower": -0.3491,
+      "upper": 0.3491,
+      "initial": 0.0,
+      "kp": 13.2009476,
+      "kd": 0.451639712,
+      "effort_limit": 3.3
+    },
+    {
+      "name": "left_thumb_MCP_FE",
+      "lower": -0.5236,
+      "upper": 1.3963,
+      "initial": 0.0,
+      "kp": 4.76001877,
+      "kd": 0.18300272,
+      "effort_limit": 1.864
+    },
+    {
+      "name": "left_thumb_MCP_AA",
+      "lower": -0.3491,
+      "upper": 0.3491,
+      "initial": 0.0,
+      "kp": 6.621673238,
+      "kd": 0.20798368,
+      "effort_limit": 1.864
+    },
+    {
+      "name": "left_thumb_IP",
+      "lower": 0.0,
+      "upper": 1.7453,
+      "initial": 0.0,
+      "kp": 0.907565147,
+      "kd": 0.039992454,
+      "effort_limit": 0.638
+    },
+    {
+      "name": "left_index_MCP_FE",
+      "lower": -0.17453293,
+      "upper": 1.5708,
+      "initial": 0.0,
+      "kp": 4.76001877,
+      "kd": 0.18300272,
+      "effort_limit": 1.864
+    },
+    {
+      "name": "left_index_MCP_AA",
+      "lower": -0.3491,
+      "upper": 0.3491,
+      "initial": 0.0,
+      "kp": 6.621673238,
+      "kd": 0.20798368,
+      "effort_limit": 1.864
+    },
+    {
+      "name": "left_index_PIP",
+      "lower": 0.0,
+      "upper": 1.7453,
+      "initial": 0.0,
+      "kp": 0.907565147,
+      "kd": 0.039992454,
+      "effort_limit": 0.638
+    },
+    {
+      "name": "left_index_DIP",
+      "lower": 0.0,
+      "upper": 1.3963,
+      "initial": 0.0,
+      "kp": 0.904127401,
+      "kd": 0.031512679,
+      "effort_limit": 0.189369
+    },
+    {
+      "name": "left_middle_MCP_FE",
+      "lower": -0.17453293,
+      "upper": 1.5708,
+      "initial": 0.0,
+      "kp": 4.76001877,
+      "kd": 0.18300272,
+      "effort_limit": 1.864
+    },
+    {
+      "name": "left_middle_MCP_AA",
+      "lower": -0.3491,
+      "upper": 0.3491,
+      "initial": 0.0,
+      "kp": 6.621673238,
+      "kd": 0.20798368,
+      "effort_limit": 1.864
+    },
+    {
+      "name": "left_middle_PIP",
+      "lower": 0.0,
+      "upper": 1.7453,
+      "initial": 0.0,
+      "kp": 0.907565147,
+      "kd": 0.039992454,
+      "effort_limit": 0.638
+    },
+    {
+      "name": "left_middle_DIP",
+      "lower": 0.0,
+      "upper": 1.3963,
+      "initial": 0.0,
+      "kp": 0.904127401,
+      "kd": 0.031512679,
+      "effort_limit": 0.189369
+    },
+    {
+      "name": "left_ring_MCP_FE",
+      "lower": -0.17453293,
+      "upper": 1.5708,
+      "initial": 0.0,
+      "kp": 4.76001877,
+      "kd": 0.18300272,
+      "effort_limit": 1.864
+    },
+    {
+      "name": "left_ring_MCP_AA",
+      "lower": -0.3491,
+      "upper": 0.3491,
+      "initial": 0.0,
+      "kp": 6.621673238,
+      "kd": 0.20798368,
+      "effort_limit": 1.864
+    },
+    {
+      "name": "left_ring_PIP",
+      "lower": 0.0,
+      "upper": 1.7453,
+      "initial": 0.0,
+      "kp": 0.907565147,
+      "kd": 0.039992454,
+      "effort_limit": 0.638
+    },
+    {
+      "name": "left_ring_DIP",
+      "lower": 0.0,
+      "upper": 1.3963,
+      "initial": 0.0,
+      "kp": 0.904127401,
+      "kd": 0.031512679,
+      "effort_limit": 0.189369
+    },
+    {
+      "name": "left_pinky_CMC",
+      "lower": 0.0,
+      "upper": 0.2618,
+      "initial": 0.0,
+      "kp": 1.380255328,
+      "kd": 0.039247609,
+      "effort_limit": 0.5285
+    },
+    {
+      "name": "left_pinky_MCP_FE",
+      "lower": -0.17453293,
+      "upper": 1.5708,
+      "initial": 0.0,
+      "kp": 4.76001877,
+      "kd": 0.18300272,
+      "effort_limit": 1.864
+    },
+    {
+      "name": "left_pinky_MCP_AA",
+      "lower": -0.3491,
+      "upper": 0.3491,
+      "initial": 0.0,
+      "kp": 6.621673238,
+      "kd": 0.20798368,
+      "effort_limit": 1.864
+    },
+    {
+      "name": "left_pinky_PIP",
+      "lower": 0.0,
+      "upper": 1.7453,
+      "initial": 0.0,
+      "kp": 0.907565147,
+      "kd": 0.039992454,
+      "effort_limit": 0.638
+    },
+    {
+      "name": "left_pinky_DIP",
+      "lower": 0.0,
+      "upper": 1.3963,
+      "initial": 0.0,
+      "kp": 0.904127401,
+      "kd": 0.031512679,
+      "effort_limit": 0.189369
+    },
+    {
+      "name": "right_g20_thumb_cmc_pitch",
+      "lower": 0.0,
+      "upper": 0.79,
+      "initial": 0.0,
+      "kp": 3.0,
+      "kd": 0.15,
+      "effort_limit": 1.0
+    },
+    {
+      "name": "right_g20_index_mcp_pitch",
+      "lower": 0.0,
+      "upper": 1.4,
+      "initial": 0.0,
+      "kp": 3.0,
+      "kd": 0.15,
+      "effort_limit": 1.0
+    },
+    {
+      "name": "right_g20_middle_mcp_pitch",
+      "lower": 0.0,
+      "upper": 1.4,
+      "initial": 0.0,
+      "kp": 3.0,
+      "kd": 0.15,
+      "effort_limit": 1.0
+    },
+    {
+      "name": "right_g20_ring_mcp_pitch",
+      "lower": 0.0,
+      "upper": 1.4,
+      "initial": 0.0,
+      "kp": 3.0,
+      "kd": 0.15,
+      "effort_limit": 1.0
+    },
+    {
+      "name": "right_g20_pinky_mcp_pitch",
+      "lower": 0.0,
+      "upper": 1.4,
+      "initial": 0.0,
+      "kp": 3.0,
+      "kd": 0.15,
+      "effort_limit": 1.0
+    },
+    {
+      "name": "right_g20_thumb_cmc_roll",
+      "lower": 0.0,
+      "upper": 1.22,
+      "initial": 0.0,
+      "kp": 3.0,
+      "kd": 0.15,
+      "effort_limit": 1.0
+    },
+    {
+      "name": "right_g20_index_mcp_roll",
+      "lower": -0.17,
+      "upper": 0.17,
+      "initial": 0.0,
+      "kp": 3.0,
+      "kd": 0.15,
+      "effort_limit": 1.0
+    },
+    {
+      "name": "right_g20_middle_mcp_roll",
+      "lower": -0.17,
+      "upper": 0.17,
+      "initial": 0.0,
+      "kp": 3.0,
+      "kd": 0.15,
+      "effort_limit": 1.0
+    },
+    {
+      "name": "right_g20_ring_mcp_roll",
+      "lower": -0.17,
+      "upper": 0.17,
+      "initial": 0.0,
+      "kp": 3.0,
+      "kd": 0.15,
+      "effort_limit": 1.0
+    },
+    {
+      "name": "right_g20_pinky_mcp_roll",
+      "lower": -0.17,
+      "upper": 0.17,
+      "initial": 0.0,
+      "kp": 3.0,
+      "kd": 0.15,
+      "effort_limit": 1.0
+    },
+    {
+      "name": "right_g20_thumb_cmc_yaw",
+      "lower": 0.0,
+      "upper": 1.4,
+      "initial": 0.0,
+      "kp": 3.0,
+      "kd": 0.15,
+      "effort_limit": 1.0
+    },
+    {
+      "name": "right_g20_thumb_mcp",
+      "lower": 0.0,
+      "upper": 1.05,
+      "initial": 0.0,
+      "kp": 3.0,
+      "kd": 0.15,
+      "effort_limit": 1.0
+    },
+    {
+      "name": "right_g20_index_pip",
+      "lower": 0.0,
+      "upper": 1.57,
+      "initial": 0.0,
+      "kp": 3.0,
+      "kd": 0.15,
+      "effort_limit": 1.0
+    },
+    {
+      "name": "right_g20_middle_pip",
+      "lower": 0.0,
+      "upper": 1.57,
+      "initial": 0.0,
+      "kp": 3.0,
+      "kd": 0.15,
+      "effort_limit": 1.0
+    },
+    {
+      "name": "right_g20_ring_pip",
+      "lower": 0.0,
+      "upper": 1.57,
+      "initial": 0.0,
+      "kp": 3.0,
+      "kd": 0.15,
+      "effort_limit": 1.0
+    },
+    {
+      "name": "right_g20_pinky_pip",
+      "lower": 0.0,
+      "upper": 1.57,
+      "initial": 0.0,
+      "kp": 3.0,
+      "kd": 0.15,
+      "effort_limit": 1.0
+    }
+  ],
+  "groups": {
+    "left_arm": [
+      "left_fr3v2_joint1",
+      "left_fr3v2_joint2",
+      "left_fr3v2_joint3",
+      "left_fr3v2_joint4",
+      "left_fr3v2_joint5",
+      "left_fr3v2_joint6",
+      "left_fr3v2_joint7"
+    ],
+    "right_arm": [
+      "right_fr3v2_joint1",
+      "right_fr3v2_joint2",
+      "right_fr3v2_joint3",
+      "right_fr3v2_joint4",
+      "right_fr3v2_joint5",
+      "right_fr3v2_joint6",
+      "right_fr3v2_joint7"
+    ],
+    "left_hand": [
+      "left_thumb_CMC_FE",
+      "left_thumb_CMC_AA",
+      "left_thumb_MCP_FE",
+      "left_thumb_MCP_AA",
+      "left_thumb_IP",
+      "left_index_MCP_FE",
+      "left_index_MCP_AA",
+      "left_index_PIP",
+      "left_index_DIP",
+      "left_middle_MCP_FE",
+      "left_middle_MCP_AA",
+      "left_middle_PIP",
+      "left_middle_DIP",
+      "left_ring_MCP_FE",
+      "left_ring_MCP_AA",
+      "left_ring_PIP",
+      "left_ring_DIP",
+      "left_pinky_CMC",
+      "left_pinky_MCP_FE",
+      "left_pinky_MCP_AA",
+      "left_pinky_PIP",
+      "left_pinky_DIP"
+    ],
+    "right_hand": [
+      "right_g20_thumb_cmc_pitch",
+      "right_g20_index_mcp_pitch",
+      "right_g20_middle_mcp_pitch",
+      "right_g20_ring_mcp_pitch",
+      "right_g20_pinky_mcp_pitch",
+      "right_g20_thumb_cmc_roll",
+      "right_g20_index_mcp_roll",
+      "right_g20_middle_mcp_roll",
+      "right_g20_ring_mcp_roll",
+      "right_g20_pinky_mcp_roll",
+      "right_g20_thumb_cmc_yaw",
+      "right_g20_thumb_mcp",
+      "right_g20_index_pip",
+      "right_g20_middle_pip",
+      "right_g20_ring_pip",
+      "right_g20_pinky_pip"
+    ]
+  },
+  "camera": {
+    "name": "cam0",
+    "width": 1280,
+    "height": 800,
+    "focal_length_mm": 20,
+    "extrinsics": "cam0_extrinsics.json",
+    "clipping_range_m": [
+      0.01,
+      100.0
+    ]
+  },
+  "provenance": {
+    "scene": "LitChiMimic/data/envs/flat_handle_grasp.yaml",
+    "arm_sharpa_drives": "LitChiMimic/data/actuators/lychee_dual_fr3_sharpa.yaml",
+    "g20_drives": "Simulation tuning; official URDF effort limit 1 Nm",
+    "right_hand": "Official L20 right fallback for G20; see asset provenance.json",
+    "camera": "litchi_tree_policy/src/perception/lychee_workcell_calibration/config/calib/extrinsics.json (copied verbatim)"
+  },
+  "wrist_cameras": [
+    {
+      "name": "cam1",
+      "parent_link": "left_fr3v2_link8",
+      "calibration_status": "placeholder_uncalibrated",
+      "position": [
+        0.08,
+        0.0,
+        0.02
+      ],
+      "orientation_xyzw": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "width": 640,
+      "height": 480,
+      "focal_length_mm": 12,
+      "clipping_range_m": [
+        0.01,
+        100.0
+      ]
+    },
+    {
+      "name": "cam2",
+      "parent_link": "right_fr3v2_link8",
+      "calibration_status": "placeholder_uncalibrated",
+      "position": [
+        0.08,
+        0.0,
+        0.02
+      ],
+      "orientation_xyzw": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "width": 640,
+      "height": 480,
+      "focal_length_mm": 12,
+      "clipping_range_m": [
+        0.01,
+        100.0
+      ]
+    }
+  ],
+  "hand_roots": {
+    "left_hand": "left_hand_flange",
+    "right_hand": "right_g20_base_link"
+  },
+  "hand_types": {
+    "left_hand": "sharpa",
+    "right_hand": "g20"
+  }
+}

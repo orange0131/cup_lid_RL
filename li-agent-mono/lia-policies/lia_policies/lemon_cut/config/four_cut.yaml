@@ -1,0 +1,547 @@
+# Four-cut pass, ring-finger push and v3 three-cut recut; robot configured separately.
+command_id: lemon_cut_sharpa_push_recut_v3
+base_frame: lia_root
+world_frame: lia_root
+lemon:
+  label: lemon
+  hand_profile: sharpa_lemon_cage
+  motion_profile: left_arm
+  output_frame: lia_root
+  grasp_pose_source: detected_object_offset
+  pose_estimation_frame: lemon_tabletop
+  object_frame: ''
+  pregrasp_target:
+    offsets:
+    - frame: lia_root
+      xyz:
+      - -0.0
+      - -0.0
+      - 0.1
+    ik_seed_qpos:
+    - -1.6881524324417114
+    - 1.4656637907028198
+    - 0.4373181462287903
+    - -2.2831335067749023
+    - -0.6642629504203796
+    - 4.0097479820251465
+    - -0.01113327406346798
+  grasp_target:
+    pose:
+      frame: lemon_tabletop
+      xyz:
+      - -0.0984161597059377
+      - 0.028861123141104644
+      - 0.21006942356470026
+      orientation_frame: left_fr3v2_link0
+      orientation_xyzw:
+      - -0.7761739402980572
+      - 0.4729194232453029
+      - -0.39743889517925113
+      - 0.12626780317331268
+    offsets:
+    - frame: lia_root
+      xyz:
+      - 0.07
+      - 0.038
+      - -0.075
+  lift_target:
+    offsets:
+    - frame: lia_root
+      xyz:
+      - -0.0
+      - -0.0
+      - 0.12
+  pick_joint_path_constraints:
+  - joint_name: left_fr3v2_joint7
+    reference: start_state
+    position: 0.0
+    tolerance_below: 1.9
+    tolerance_above: 1.9
+    weight: 1.0
+  place_target:
+    pose:
+      frame: left_fr3v2_link0
+      xyz:
+      - 0.32212307908025967
+      - -0.2790152673557392
+      - -0.09402152567776376
+      orientation_xyzw:
+      - -0.7761739402980572
+      - 0.4729194232453029
+      - -0.39743889517925113
+      - 0.12626780317331268
+    offsets:
+    - frame: lemon_tabletop
+      xyz:
+      - 0.0
+      - 0.0
+      - 0.0
+  place_qpos:
+  - -1.5289363861083984
+  - 1.5630552768707275
+  - 0.5130229592323303
+  - -2.116666793823242
+  - -0.4453467130661011
+  - 3.9569003582000732
+  - -0.13797833025455475
+  place_joint_path_constraints:
+  - joint_name: left_fr3v2_joint7
+    reference: start_state
+    position: 0.0
+    tolerance_below: 1.9
+    tolerance_above: 1.9
+    weight: 1.0
+knife:
+  label: knife
+  hand_profile: knife_grasp
+  motion_profile: right_arm
+  output_frame: lia_root
+  grasp_pose_source: fixed
+  object_frame: ''
+  approach_waypoints:
+  - name: knife_above
+    target:
+      pose:
+        frame: right_fr3v2_link0
+        xyz:
+        - 0.6032269256639801
+        - 0.277423965360184
+        - 0.4238369707676946
+        orientation_xyzw:
+        - 0.3887369793616171
+        - 0.8253865723617447
+        - -0.1373655521778589
+        - 0.3856828646914561
+      ik_seed_qpos:
+      - 1.345474362373352
+      - 0.5333693623542786
+      - -1.0346174240112305
+      - -1.7560179233551025
+      - -0.45859870314598083
+      - 2.3147189617156982
+      - -1.538834810256958
+  pregrasp_target:
+    offsets:
+    - frame: lia_root
+      xyz:
+      - -0.0
+      - -0.0
+      - 0.0
+  grasp_target:
+    pose:
+      frame: right_fr3v2_link0
+      xyz:
+      - 0.6491845631170556
+      - 0.21713916233426014
+      - 0.23387593404950252
+      orientation_xyzw:
+      - 0.3788904689200705
+      - 0.7952843702279598
+      - -0.18921761559966804
+      - 0.4337758372471
+    ik_seed_qpos:
+    - 1.14668607711792
+    - 0.9479150176048279
+    - -0.9756628274917603
+    - -1.7574496269226074
+    - -0.4551500678062439
+    - 2.612643241882324
+    - -1.3485263586044312
+  lift_target:
+    offsets:
+    - frame: lia_root
+      xyz:
+      - -0.0
+      - -0.0
+      - 0.12
+cut_csv:
+  csv_paths:
+  - ../data/sharpa_4cut_y3_gap4_5_5_nb.csv
+  timestamp_column: timestamp
+  joint_mapping:
+    left_fr3v2_joint1: left_obs_joint_0
+    left_fr3v2_joint2: left_obs_joint_1
+    left_fr3v2_joint3: left_obs_joint_2
+    left_fr3v2_joint4: left_obs_joint_3
+    left_fr3v2_joint5: left_obs_joint_4
+    left_fr3v2_joint6: left_obs_joint_5
+    left_fr3v2_joint7: left_obs_joint_6
+    right_fr3v2_joint1: right_obs_joint_0
+    right_fr3v2_joint2: right_obs_joint_1
+    right_fr3v2_joint3: right_obs_joint_2
+    right_fr3v2_joint4: right_obs_joint_3
+    right_fr3v2_joint5: right_obs_joint_4
+    right_fr3v2_joint6: right_obs_joint_5
+    right_fr3v2_joint7: right_obs_joint_6
+post_push_cut_csv:
+  csv_paths:
+  - ../data/sharpa_post_push_last_3cut.csv
+  timestamp_column: timestamp
+  joint_mapping:
+    left_fr3v2_joint1: left_obs_joint_0
+    left_fr3v2_joint2: left_obs_joint_1
+    left_fr3v2_joint3: left_obs_joint_2
+    left_fr3v2_joint4: left_obs_joint_3
+    left_fr3v2_joint5: left_obs_joint_4
+    left_fr3v2_joint6: left_obs_joint_5
+    left_fr3v2_joint7: left_obs_joint_6
+    right_fr3v2_joint1: right_obs_joint_0
+    right_fr3v2_joint2: right_obs_joint_1
+    right_fr3v2_joint3: right_obs_joint_2
+    right_fr3v2_joint4: right_obs_joint_3
+    right_fr3v2_joint5: right_obs_joint_4
+    right_fr3v2_joint6: right_obs_joint_5
+    right_fr3v2_joint7: right_obs_joint_6
+hand_profiles:
+  sharpa_lemon_cage:
+    hand: sharpa_left
+    commands:
+      PREGRASP:
+        positions:
+        - 1.317724
+        - -0.230383
+        - 0.246091
+        - -0.181514
+        - 0.567232
+        - -0.167552
+        - 0.036652
+        - 0.937242
+        - 0.698132
+        - -0.174433
+        - 0.040143
+        - 0.914553
+        - 0.659734
+        - 0.481711
+        - 0.310669
+        - 1.024508
+        - 1.101303
+        - 0.015708
+        - 0.734784
+        - 0.284489
+        - 1.267109
+        - 1.06116
+        duration_sec: 1.5
+      GRASP:
+        positions:
+        - 1.305506
+        - -0.240855
+        - 0.404916
+        - 0.109956
+        - 0.401426
+        - 0.298451
+        - 0.010472
+        - 0.97913
+        - 0.410152
+        - 0.417134
+        - 0.132645
+        - 0.904081
+        - 0.656244
+        - 0.481711
+        - 0.310669
+        - 1.024508
+        - 1.101303
+        - 0.022689
+        - 0.734784
+        - 0.284489
+        - 1.267109
+        - 1.06116
+        duration_sec: 1.5
+      # Legacy sharpa_lemon_push_v2: support release, ring push, then regrasp.
+      PUSH_CONTACT:
+        positions: [1.307252, -0.232129, 0.410152, 0.111701, 0.375246, 0.083776, -0.013963, 0.982620, 0.354302, 0.193732, 0.062832, 0.911062, 0.425860, 0.481711, 0.310669, 1.024508, 1.101303, 0.022689, 0.734784, 0.284489, 1.267109, 1.061160]
+        duration_sec: 1.5
+      PUSHED:
+        positions: [1.307252, -0.232129, 0.410152, 0.111701, 0.375246, 0.083776, -0.013963, 0.982620, 0.354302, 0.193732, 0.062832, 0.911062, 0.425860, 1.258382, -0.195477, 0.003491, 1.101303, 0.015708, 0.734784, 0.284489, 1.267109, 1.061160]
+        duration_sec: 1.5
+      PUSH_GRASP:
+        positions: [1.305506, -0.240855, 0.404916, 0.109956, 0.401426, 0.298451, 0.010472, 0.979130, 0.410152, 0.193732, 0.062832, 0.911062, 0.425860, 1.258382, -0.195477, 0.003491, 1.101303, 0.015708, 0.734784, 0.284489, 1.267109, 1.061160]
+        duration_sec: 1.5
+      RELEASE:
+        positions:
+        - 1.317724
+        - -0.230383
+        - 0.246091
+        - -0.181514
+        - 0.567232
+        - -0.167552
+        - 0.036652
+        - 0.937242
+        - 0.698132
+        - -0.174433
+        - 0.040143
+        - 0.914553
+        - 0.659734
+        - 0.481711
+        - 0.310669
+        - 1.024508
+        - 1.101303
+        - 0.015708
+        - 0.734784
+        - 0.284489
+        - 1.267109
+        - 1.06116
+        duration_sec: 1.5
+  knife_grasp:
+    hand: linker_right
+    commands:
+      PREGRASP:
+        positions:
+        - 255
+        - 255
+        - 255
+        - 255
+        - 255
+        - 135
+        - 140
+        - 140
+        - 145
+        - 140
+        - 255
+        - 255
+        - 255
+        - 255
+        - 255
+        - 255
+        - 255
+        - 255
+        - 255
+        - 255
+      GRASP:
+        positions:
+        - 93
+        - 0
+        - 0
+        - 0
+        - 0
+        - 135
+        - 140
+        - 140
+        - 145
+        - 140
+        - 255
+        - 255
+        - 255
+        - 255
+        - 255
+        - 160
+        - 0
+        - 0
+        - 0
+        - 0
+      RELEASE:
+        positions:
+        - 255
+        - 255
+        - 255
+        - 255
+        - 255
+        - 135
+        - 140
+        - 140
+        - 145
+        - 140
+        - 255
+        - 255
+        - 255
+        - 255
+        - 255
+        - 255
+        - 255
+        - 255
+        - 255
+        - 255
+execution:
+  start_alignment_constraint_profile: cut_start_alignment
+  start_plan_tolerance: 0.26
+  start_execute_tolerance: 0.02
+  segment_boundary_tolerance: 0.01
+gains:
+  nominal:
+    gains.left_fr3v2_joint1.p: 600.0
+    gains.left_fr3v2_joint1.d: 30.0
+    gains.left_fr3v2_joint2.p: 600.0
+    gains.left_fr3v2_joint2.d: 30.0
+    gains.left_fr3v2_joint3.p: 600.0
+    gains.left_fr3v2_joint3.d: 30.0
+    gains.left_fr3v2_joint4.p: 600.0
+    gains.left_fr3v2_joint4.d: 30.0
+    gains.left_fr3v2_joint5.p: 250.0
+    gains.left_fr3v2_joint5.d: 10.0
+    gains.left_fr3v2_joint6.p: 150.0
+    gains.left_fr3v2_joint6.d: 10.0
+    gains.left_fr3v2_joint7.p: 50.0
+    gains.left_fr3v2_joint7.d: 5.0
+  cut_hold:
+    gains.left_fr3v2_joint1.p: 900.0
+    gains.left_fr3v2_joint1.d: 45.0
+    gains.left_fr3v2_joint2.p: 900.0
+    gains.left_fr3v2_joint2.d: 45.0
+    gains.left_fr3v2_joint3.p: 900.0
+    gains.left_fr3v2_joint3.d: 45.0
+    gains.left_fr3v2_joint4.p: 900.0
+    gains.left_fr3v2_joint4.d: 45.0
+    gains.left_fr3v2_joint5.p: 375.0
+    gains.left_fr3v2_joint5.d: 15.0
+    gains.left_fr3v2_joint6.p: 225.0
+    gains.left_fr3v2_joint6.d: 15.0
+    gains.left_fr3v2_joint7.p: 75.0
+    gains.left_fr3v2_joint7.d: 7.5
+perception:
+  segment_action: /lia/cut/perception/sam3_segment_by_text
+  estimate_action: /lia/cut/perception/estimate_object_pose
+planning:
+  pipeline_id: ompl
+  curobo:
+    planner_id: motion_gen
+    linear_planner_id: linear_motion
+    robot: ../curobo/franka_lsharpa_rg20/robot.yml
+    scene_model: ../curobo/franka_lsharpa_rg20/scene.yml
+    start_velocity_tolerance: 0.1
+  # Official MoveGroup endpoint; profiles retain the selected source semantics.
+  action_name: /move_action
+
+  profiles:
+    left_arm:
+      planning_group: left_arm
+      joint_names:
+      - left_fr3v2_joint1
+      - left_fr3v2_joint2
+      - left_fr3v2_joint3
+      - left_fr3v2_joint4
+      - left_fr3v2_joint5
+      - left_fr3v2_joint6
+      - left_fr3v2_joint7
+      end_effector_link: left_fr3v2_link8
+      pipeline_id: ompl
+      planner_id: RRTConnectkConfigDefault
+      cartesian_line_pipeline_id: pilz_industrial_motion_planner
+      cartesian_line_planner_id: LIN
+      pose_goal_strategy: seeded_ik
+      ik_timeout_sec: 0.2
+      allowed_planning_time: 5.0
+      num_planning_attempts: 5
+      max_velocity_scaling: 0.3
+      max_acceleration_scaling: 0.3
+      joint_limit_margin: 0.2
+      linear_start_velocity_tolerance: 0.1
+      joint_tolerance: 0.01
+      position_tolerance: 0.005
+      orientation_tolerance: 0.05
+    right_arm:
+      planning_group: right_arm
+      joint_names:
+      - right_fr3v2_joint1
+      - right_fr3v2_joint2
+      - right_fr3v2_joint3
+      - right_fr3v2_joint4
+      - right_fr3v2_joint5
+      - right_fr3v2_joint6
+      - right_fr3v2_joint7
+      end_effector_link: right_fr3v2_link8
+      pipeline_id: ompl
+      planner_id: RRTConnectkConfigDefault
+      cartesian_line_pipeline_id: pilz_industrial_motion_planner
+      cartesian_line_planner_id: LIN
+      pose_goal_strategy: seeded_ik
+      ik_timeout_sec: 0.1
+      allowed_planning_time: 3.0
+      num_planning_attempts: 1
+      max_velocity_scaling: 0.3
+      max_acceleration_scaling: 0.3
+      joint_limit_margin: 0.2
+      linear_start_velocity_tolerance: 0.1
+      joint_tolerance: 0.01
+      position_tolerance: 0.005
+      orientation_tolerance: 0.05
+    both_arms:
+      planning_group: both_arms
+      joint_names: &id001
+      - left_fr3v2_joint1
+      - left_fr3v2_joint2
+      - left_fr3v2_joint3
+      - left_fr3v2_joint4
+      - left_fr3v2_joint5
+      - left_fr3v2_joint6
+      - left_fr3v2_joint7
+      - right_fr3v2_joint1
+      - right_fr3v2_joint2
+      - right_fr3v2_joint3
+      - right_fr3v2_joint4
+      - right_fr3v2_joint5
+      - right_fr3v2_joint6
+      - right_fr3v2_joint7
+      pipeline_id: ompl
+      planner_id: RRTConnectkConfigDefault
+      allowed_planning_time: 8.0
+      num_planning_attempts: 5
+      max_velocity_scaling: 0.15
+      max_acceleration_scaling: 0.15
+      joint_limit_margin: 0.2
+      joint_tolerance: 0.01
+    cut_start_alignment:
+      planning_group: both_arms
+      joint_names: *id001
+      pipeline_id: ompl
+      planner_id: RRTConnectkConfigDefault
+      allowed_planning_time: 8.0
+      num_planning_attempts: 5
+      max_velocity_scaling: 0.1
+      max_acceleration_scaling: 0.1
+      joint_limit_margin: 0.2
+      joint_tolerance: 0.01
+
+units:
+  arm: rad
+  sharpa: rad
+  g20: native_0_255
+  time: s
+  position: m
+hand_transport:
+  repeat_count: 3
+  publish_period_sec: 0.1
+  default_duration_sec: 0.05
+hand_joint_names:
+  sharpa:
+  - left_thumb_CMC_FE
+  - left_thumb_CMC_AA
+  - left_thumb_MCP_FE
+  - left_thumb_MCP_AA
+  - left_thumb_IP
+  - left_index_MCP_FE
+  - left_index_MCP_AA
+  - left_index_PIP
+  - left_index_DIP
+  - left_middle_MCP_FE
+  - left_middle_MCP_AA
+  - left_middle_PIP
+  - left_middle_DIP
+  - left_ring_MCP_FE
+  - left_ring_MCP_AA
+  - left_ring_PIP
+  - left_ring_DIP
+  - left_pinky_CMC
+  - left_pinky_MCP_FE
+  - left_pinky_MCP_AA
+  - left_pinky_PIP
+  - left_pinky_DIP
+  g20:
+  - right_g20_channel_0
+  - right_g20_channel_1
+  - right_g20_channel_2
+  - right_g20_channel_3
+  - right_g20_channel_4
+  - right_g20_channel_5
+  - right_g20_channel_6
+  - right_g20_channel_7
+  - right_g20_channel_8
+  - right_g20_channel_9
+  - right_g20_channel_10
+  - right_g20_channel_11
+  - right_g20_channel_12
+  - right_g20_channel_13
+  - right_g20_channel_14
+  - right_g20_channel_15
+  - right_g20_channel_16
+  - right_g20_channel_17
+  - right_g20_channel_18
+  - right_g20_channel_19

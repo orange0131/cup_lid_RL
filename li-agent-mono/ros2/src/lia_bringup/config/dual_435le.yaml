@@ -1,0 +1,4 @@
+# Device identities from litchi_tree_policy/lychee_camera_bringup/config/camera_bringup_synced.yaml.
+camera_bringup:
+  cam0_serial_number: "CP4E46300096"
+  cam1_serial_number: "CP4E463000BA"

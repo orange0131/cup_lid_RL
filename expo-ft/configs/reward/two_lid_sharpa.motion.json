@@ -1,0 +1,11 @@
+{
+  "version": "two_lid_sharpa_motion_v1",
+  "control_hz": 30.0,
+  "reference_seconds": 120.0,
+  "velocity_soft_rad_s": 0.6,
+  "velocity_full_rad_s": 1.0,
+  "acceleration_soft_rad_s2": 5.0,
+  "acceleration_full_rad_s2": 20.0,
+  "velocity_weight": 0.03,
+  "acceleration_weight": 0.07
+}

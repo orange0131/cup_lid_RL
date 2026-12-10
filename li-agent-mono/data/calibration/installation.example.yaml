@@ -1,0 +1,12 @@
+# Template only: replace every FILL/null with measured deployment values.
+# This file intentionally fails validation until measurements are supplied.
+robot_type: franka_wuji
+robot_id: FILL_INSTANCE_ID
+assembly_version: FILL_MODEL_REF_VERSION
+calibration_version: FILL_MEASUREMENT_VERSION
+transforms:
+  - parent_frame: left_fr3v2_link8
+    child_frame: l_wrist
+    device_serial: FILL_LEFT_HAND_DEVICE_ID
+    translation_m: [null, null, null]
+    quaternion_xyzw: [null, null, null, null]

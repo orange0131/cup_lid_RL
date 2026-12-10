@@ -1,0 +1,6 @@
+# Acceptance queues the request. ArmControlState confirms application in update().
+uint64 control_id
+bool hold
+---
+bool accepted
+string message

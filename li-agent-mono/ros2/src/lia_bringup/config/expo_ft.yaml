@@ -1,0 +1,55 @@
+arms:
+  left: 172.16.0.3
+  right: 172.16.0.2
+mounts:
+  left_mount_xyz: '-0.038 -0.18 0.304'
+  left_mount_rpy: '-0.5567600306 0.5689773370 -2.4626595739'
+  right_mount_xyz: '-0.043765716723833545 0.1757165220901044 0.2619191901656063'
+  right_mount_rpy: '0.844803508680485 0.6860727838394496 2.6397526186356326'
+hands:
+  left_canfd_device: 1
+  right_canfd_device: 0
+  left_channel: '0'
+  right_channel: '0'
+cameras:
+  cam0:
+    launch: gemini435_le.launch.py
+    arguments:
+      enumerate_net_device: false
+      net_device_ip: 192.168.1.10
+      net_device_port: 8090
+      preset_resolution_config: '640, 400, 1, 1'
+      color_width: 640
+      color_height: 400
+      color_fps: 20
+      color_format: MJPG
+      depth_width: 640
+      depth_height: 400
+      depth_fps: 20
+      depth_format: Y16
+      depth_precision: 1mm
+  cam1:
+    launch: gemini305.launch.py
+    arguments:
+      serial_number: CV2C8610014C
+      device_num: 1
+      enable_point_cloud: false
+      color_width: 848
+      color_height: 530
+      color_fps: 30
+      color_format: YUYV
+      depth_width: 848
+      depth_height: 530
+      depth_fps: 30
+      depth_format: Y16
+      depth_precision: 1mm
+cam0_transform:
+  x: -0.21769389489810215
+  y: -0.20641186336484893
+  z: 0.068189935783482092
+  qx: 0.50270775356845909
+  qy: 0.22335455991302297
+  qz: -0.12512800462387977
+  qw: 0.82567586710952101
+  frame-id: left_fr3v2_link0
+  child-frame-id: cam0_link

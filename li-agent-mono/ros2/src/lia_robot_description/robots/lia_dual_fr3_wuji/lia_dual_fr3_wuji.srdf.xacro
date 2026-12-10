@@ -1,0 +1,108 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="lia_dual_fr3_wuji">
+  <xacro:include filename="$(find lia_robot_description)/srdf/dual_fr3.srdf.xacro"/>
+  <group name="left_hand">
+    <joint name="l_thumb_cmc_flex"/>
+    <joint name="l_thumb_cmc_abd"/>
+    <joint name="l_thumb_mcp"/>
+    <joint name="l_thumb_ip"/>
+    <joint name="l_index_finger_mcp_flex"/>
+    <joint name="l_index_finger_mcp_abd"/>
+    <joint name="l_index_finger_pip"/>
+    <joint name="l_index_finger_dip"/>
+    <joint name="l_middle_finger_mcp_flex"/>
+    <joint name="l_middle_finger_mcp_abd"/>
+    <joint name="l_middle_finger_pip"/>
+    <joint name="l_middle_finger_dip"/>
+    <joint name="l_ring_finger_mcp_flex"/>
+    <joint name="l_ring_finger_mcp_abd"/>
+    <joint name="l_ring_finger_pip"/>
+    <joint name="l_ring_finger_dip"/>
+    <joint name="l_pinky_mcp_flex"/>
+    <joint name="l_pinky_mcp_abd"/>
+    <joint name="l_pinky_pip"/>
+    <joint name="l_pinky_dip"/>
+  </group>
+  <disable_collisions link1="l_wrist" link2="l_thumb_proximal" reason="Adjacent"/>
+  <disable_collisions link1="l_thumb_proximal" link2="l_thumb_proximal_abd" reason="Adjacent"/>
+  <disable_collisions link1="l_thumb_proximal_abd" link2="l_thumb_middle" reason="Adjacent"/>
+  <disable_collisions link1="l_thumb_middle" link2="l_thumb_distal" reason="Adjacent"/>
+  <disable_collisions link1="l_thumb_distal" link2="l_thumb_tip" reason="Adjacent"/>
+  <disable_collisions link1="l_thumb_distal" link2="l_thumb_tip_sensor_frame" reason="Adjacent"/>
+  <disable_collisions link1="l_wrist" link2="l_index_finger_proximal" reason="Adjacent"/>
+  <disable_collisions link1="l_index_finger_proximal" link2="l_index_finger_proximal_abd" reason="Adjacent"/>
+  <disable_collisions link1="l_index_finger_proximal_abd" link2="l_index_finger_middle" reason="Adjacent"/>
+  <disable_collisions link1="l_index_finger_middle" link2="l_index_finger_distal" reason="Adjacent"/>
+  <disable_collisions link1="l_index_finger_distal" link2="l_index_finger_tip" reason="Adjacent"/>
+  <disable_collisions link1="l_index_finger_distal" link2="l_index_finger_tip_sensor_frame" reason="Adjacent"/>
+  <disable_collisions link1="l_wrist" link2="l_middle_finger_proximal" reason="Adjacent"/>
+  <disable_collisions link1="l_middle_finger_proximal" link2="l_middle_finger_proximal_abd" reason="Adjacent"/>
+  <disable_collisions link1="l_middle_finger_proximal_abd" link2="l_middle_finger_middle" reason="Adjacent"/>
+  <disable_collisions link1="l_middle_finger_middle" link2="l_middle_finger_distal" reason="Adjacent"/>
+  <disable_collisions link1="l_middle_finger_distal" link2="l_middle_finger_tip" reason="Adjacent"/>
+  <disable_collisions link1="l_middle_finger_distal" link2="l_middle_finger_tip_sensor_frame" reason="Adjacent"/>
+  <disable_collisions link1="l_wrist" link2="l_ring_finger_proximal" reason="Adjacent"/>
+  <disable_collisions link1="l_ring_finger_proximal" link2="l_ring_finger_proximal_abd" reason="Adjacent"/>
+  <disable_collisions link1="l_ring_finger_proximal_abd" link2="l_ring_finger_middle" reason="Adjacent"/>
+  <disable_collisions link1="l_ring_finger_middle" link2="l_ring_finger_distal" reason="Adjacent"/>
+  <disable_collisions link1="l_ring_finger_distal" link2="l_ring_finger_tip" reason="Adjacent"/>
+  <disable_collisions link1="l_ring_finger_distal" link2="l_ring_finger_tip_sensor_frame" reason="Adjacent"/>
+  <disable_collisions link1="l_wrist" link2="l_pinky_proximal" reason="Adjacent"/>
+  <disable_collisions link1="l_pinky_proximal" link2="l_pinky_proximal_abd" reason="Adjacent"/>
+  <disable_collisions link1="l_pinky_proximal_abd" link2="l_pinky_middle" reason="Adjacent"/>
+  <disable_collisions link1="l_pinky_middle" link2="l_pinky_distal" reason="Adjacent"/>
+  <disable_collisions link1="l_pinky_distal" link2="l_pinky_tip" reason="Adjacent"/>
+  <disable_collisions link1="l_pinky_distal" link2="l_pinky_tip_sensor_frame" reason="Adjacent"/>
+  <group name="right_hand">
+    <joint name="r_thumb_cmc_flex"/>
+    <joint name="r_thumb_cmc_abd"/>
+    <joint name="r_thumb_mcp"/>
+    <joint name="r_thumb_ip"/>
+    <joint name="r_index_finger_mcp_flex"/>
+    <joint name="r_index_finger_mcp_abd"/>
+    <joint name="r_index_finger_pip"/>
+    <joint name="r_index_finger_dip"/>
+    <joint name="r_middle_finger_mcp_flex"/>
+    <joint name="r_middle_finger_mcp_abd"/>
+    <joint name="r_middle_finger_pip"/>
+    <joint name="r_middle_finger_dip"/>
+    <joint name="r_ring_finger_mcp_flex"/>
+    <joint name="r_ring_finger_mcp_abd"/>
+    <joint name="r_ring_finger_pip"/>
+    <joint name="r_ring_finger_dip"/>
+    <joint name="r_pinky_mcp_flex"/>
+    <joint name="r_pinky_mcp_abd"/>
+    <joint name="r_pinky_pip"/>
+    <joint name="r_pinky_dip"/>
+  </group>
+  <disable_collisions link1="r_wrist" link2="r_thumb_proximal" reason="Adjacent"/>
+  <disable_collisions link1="r_thumb_proximal" link2="r_thumb_proximal_abd" reason="Adjacent"/>
+  <disable_collisions link1="r_thumb_proximal_abd" link2="r_thumb_middle" reason="Adjacent"/>
+  <disable_collisions link1="r_thumb_middle" link2="r_thumb_distal" reason="Adjacent"/>
+  <disable_collisions link1="r_thumb_distal" link2="r_thumb_tip" reason="Adjacent"/>
+  <disable_collisions link1="r_thumb_distal" link2="r_thumb_tip_sensor_frame" reason="Adjacent"/>
+  <disable_collisions link1="r_wrist" link2="r_index_finger_proximal" reason="Adjacent"/>
+  <disable_collisions link1="r_index_finger_proximal" link2="r_index_finger_proximal_abd" reason="Adjacent"/>
+  <disable_collisions link1="r_index_finger_proximal_abd" link2="r_index_finger_middle" reason="Adjacent"/>
+  <disable_collisions link1="r_index_finger_middle" link2="r_index_finger_distal" reason="Adjacent"/>
+  <disable_collisions link1="r_index_finger_distal" link2="r_index_finger_tip" reason="Adjacent"/>
+  <disable_collisions link1="r_index_finger_distal" link2="r_index_finger_tip_sensor_frame" reason="Adjacent"/>
+  <disable_collisions link1="r_wrist" link2="r_middle_finger_proximal" reason="Adjacent"/>
+  <disable_collisions link1="r_middle_finger_proximal" link2="r_middle_finger_proximal_abd" reason="Adjacent"/>
+  <disable_collisions link1="r_middle_finger_proximal_abd" link2="r_middle_finger_middle" reason="Adjacent"/>
+  <disable_collisions link1="r_middle_finger_middle" link2="r_middle_finger_distal" reason="Adjacent"/>
+  <disable_collisions link1="r_middle_finger_distal" link2="r_middle_finger_tip" reason="Adjacent"/>
+  <disable_collisions link1="r_middle_finger_distal" link2="r_middle_finger_tip_sensor_frame" reason="Adjacent"/>
+  <disable_collisions link1="r_wrist" link2="r_ring_finger_proximal" reason="Adjacent"/>
+  <disable_collisions link1="r_ring_finger_proximal" link2="r_ring_finger_proximal_abd" reason="Adjacent"/>
+  <disable_collisions link1="r_ring_finger_proximal_abd" link2="r_ring_finger_middle" reason="Adjacent"/>
+  <disable_collisions link1="r_ring_finger_middle" link2="r_ring_finger_distal" reason="Adjacent"/>
+  <disable_collisions link1="r_ring_finger_distal" link2="r_ring_finger_tip" reason="Adjacent"/>
+  <disable_collisions link1="r_ring_finger_distal" link2="r_ring_finger_tip_sensor_frame" reason="Adjacent"/>
+  <disable_collisions link1="r_wrist" link2="r_pinky_proximal" reason="Adjacent"/>
+  <disable_collisions link1="r_pinky_proximal" link2="r_pinky_proximal_abd" reason="Adjacent"/>
+  <disable_collisions link1="r_pinky_proximal_abd" link2="r_pinky_middle" reason="Adjacent"/>
+  <disable_collisions link1="r_pinky_middle" link2="r_pinky_distal" reason="Adjacent"/>
+  <disable_collisions link1="r_pinky_distal" link2="r_pinky_tip" reason="Adjacent"/>
+  <disable_collisions link1="r_pinky_distal" link2="r_pinky_tip_sensor_frame" reason="Adjacent"/>
+</robot>

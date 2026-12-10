@@ -1,0 +1,10 @@
+Orbbec camera interface definitions
+
+Copyright 2024 Orbbec Ltd.
+Licensed under the Apache License 2.0 preserved in LICENSE.
+
+Upstream project:
+  https://github.com/orbbec/OrbbecSDK_ROS2/tree/v2-main
+
+The retained package is derived from upstream repository revision
+d60ab1812eb080fd8bb75699bff40d1d7e5f269f.

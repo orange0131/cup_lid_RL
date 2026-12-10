@@ -1,0 +1,12 @@
+# Paths are relative to the repository working directory; keep local overrides ignored.
+source_root: .runtime/robodojo/source
+worker_python: .runtime/robodojo/venv/bin/python
+task: stack_bowls
+benchmark_seed: 0
+inspect_eval_seed: 0
+layout_ids: [0]
+output_root: outputs/robodojo
+model_reference: lia/deterministic-hold-v1
+action_mode: joint
+timeout_s: 120
+startup_timeout_s: 300

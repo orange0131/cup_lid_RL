@@ -1,0 +1,7 @@
+<?xml version="1.0"?>
+<robot name="wuji_hand" xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:arg name="side" default="left"/>
+  <xacro:arg name="prefix" default=""/>
+  <xacro:include filename="$(arg side).xacro"/>
+  <xacro:call macro="${'wuji_' + '$(arg side)' + '_hand'}" prefix="$(arg prefix)"/>
+</robot>

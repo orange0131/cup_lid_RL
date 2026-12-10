@@ -1,0 +1,155 @@
+{
+  "model": "typesafe/jev-1.14",
+  "episode_seconds": 120.0,
+  "max_early_frames": 60,
+  "timeout_seconds": 60.0,
+  "minimum_probability": 0.8,
+  "questions": {
+    "phase": {
+      "type": "choice",
+      "instructions": "判断单左臂与 Sharpa 手的叠放盖杯任务，具体物体和目标见 state.scene_description。顺序必须是大盖体先盖透明杯，再小银帽封大盖体顶部开口。依据双视角实测历史判断，关节角和命令不能证明抓取或成功；证据不足选 unknown。 终态外观参考state.goal_reference_images中的成功实例，并查看最近时刻target_detail放大图。参考图来自其他回合，只说明正确装配的外观，不能当成当前回合的时序或动作证据。",
+      "criteria": {
+        "0": "尚未确认拿起大杯盖，包括只接近、接触或空抓。",
+        "1": "大银盖体已离开左侧木板并被搬运或对准右侧透明杯，尚未确认释放放稳。",
+        "2": "大盖体宽底口已盖到透明杯口并释放、独立稳定至少1秒，小银帽尚未拿起。",
+        "3": "大盖体已先在透明杯上释放放稳，小银帽已从黑垫拿起，正在搬向大盖体顶部开口。",
+        "4": "大盖体仍盖在透明杯上，小银帽正在大盖体顶部短颈开口对准或下降，尚未确认释放放稳。",
+        "5": "本回合先把大盖体盖到透明杯上，再把小银帽封到大盖体顶部开口；两次均有拾取搬运证据。终态三件自下而上为透明杯、大盖体、小银帽，两个盖均释放且独立稳定至少1秒，手已离开支撑，透明杯未倒。",
+        "unknown": "遮挡、缺帧、视角矛盾或缺少拾取、顺序、释放、落座证据。"
+      }
+    },
+    "outcome": {
+      "type": "choice",
+      "instructions": "按 state.scene_description 判断三件叠放装配：先大盖体盖到右侧透明杯并释放放稳，再把黑垫上的小银帽盖到大盖体顶部开口。两盖均须被实际拾取、搬运、释放，最后独立稳定至少1秒。大盖体和小帽不是两个目标杯。仅大盖体完成、小帽仍在黑垫、盖体悬停、手托扶、顺序颠倒均未成功。唯一目标透明杯在执行中清晰被碰倒选cup_toppled；金属盖体倾斜不等于杯倒。只判断物理结果，不猜测是否人工接管。 终态外观参考state.goal_reference_images中的成功实例，并查看最近时刻target_detail放大图。参考图来自其他回合，只说明正确装配的外观，不能当成当前回合的时序或动作证据。",
+      "criteria": {
+        "success": "透明杯、大银盖体、小银帽自下而上正确叠放：大盖体先盖住透明杯口并释放，再小帽封住大盖体顶部开口并释放，终态独立稳定至少1秒，透明杯未倒，全程有视觉证据。",
+        "not_success": "证据足以判断尚未完成三件正确叠放，包括小银帽仍在黑垫、只盖上大盖体、目标偏离、顺序颠倒、未释放或仍悬停。透明杯被碰倒选cup_toppled。",
+        "cup_toppled": "初始直立的右侧透明高杯在执行中清晰被碰倒；银色盖体不是目标杯。",
+        "unknown": "无法可靠确认完成条件、时序或碰倒事件；不猜测、不默认失败。"
+      }
+    }
+  },
+  "milestones": {
+    "large_lift": {
+      "reward": 0.05,
+      "instructions": "只记录本回合第一次有清晰视觉证据的确认帧；初始状态不计，重复尝试不重复给分。大银盖体从左侧木板离开并随手移动；仅接触或空抓不算。"
+    },
+    "large_seated": {
+      "reward": 0.2,
+      "after": [
+        "large_lift"
+      ],
+      "instructions": "只记录本回合第一次有清晰视觉证据的确认帧；初始状态不计，重复尝试不重复给分。已拿起的大盖体，其宽底口已盖在右侧透明杯口并释放、独立稳定至少1秒；手托扶或悬停不算，此时尚未拿起小银帽。"
+    },
+    "small_lift": {
+      "reward": 0.05,
+      "after": [
+        "large_seated"
+      ],
+      "instructions": "只记录本回合第一次有清晰视觉证据的确认帧；初始状态不计，重复尝试不重复给分。在大盖体已先盖上透明杯、释放放稳后，小银帽从中间黑垫离开并随手移动。先拿小帽不符合顺序。"
+    },
+    "small_seated": {
+      "reward": 0.2,
+      "after": [
+        "small_lift"
+      ],
+      "instructions": "只记录本回合第一次有清晰视觉证据的确认帧；初始状态不计，重复尝试不重复给分。小银帽已盖到大盖体顶部短颈开口并释放、独立稳定至少1秒；大盖体仍盖在透明杯口，整体三件叠放正确，手不再支撑。目标不是第二个杯。"
+    },
+    "large_empty_grasp": {
+      "reward": -0.05,
+      "instructions": "仅记录本回合第一次有清晰视觉证据的确认帧；初始已有的状态不计，重复抓取不重复给分。末端已尝试抓大杯盖并抬起离开，但大杯盖清楚仍在原支撑面；必须同时有抓取尝试、抬起、盖仍原处的证据。正常接近、看不清、初始空手不算。"
+    },
+    "small_empty_grasp": {
+      "reward": -0.05,
+      "instructions": "仅记录本回合第一次有清晰视觉证据的确认帧；初始已有的状态不计，重复抓取不重复给分。末端已尝试抓小杯盖并抬起离开，但小杯盖清楚仍在原支撑面；必须同时有抓取尝试、抬起、盖仍原处的证据。正常接近、看不清、初始空手不算。"
+    },
+    "large_drop": {
+      "reward": -0.25,
+      "after": [
+        "large_lift"
+      ],
+      "instructions": "仅记录本回合第一次有清晰视觉证据的确认帧；初始已有的状态不计，重复抓取不重复给分。更早历史已确认拿起大杯盖，随后其意外脱离末端并落到桌面或目标杯之外。正常释放落座、尚未拿起、遮挡不算。"
+    },
+    "small_drop": {
+      "reward": -0.25,
+      "instructions": "仅记录本回合第一次有清晰视觉证据的确认帧；初始已有的状态不计，重复抓取不重复给分。更早历史已确认拿起小杯盖，随后其意外脱离末端并落到桌面或目标杯之外。即使拿起小盖的顺序不正确，明确的意外掉落仍计罚。正常释放落座、尚未拿起、遮挡不算。"
+    }
+  },
+  "reward_version": "two_lid_sharpa_jev_v4_review",
+  "probability_weighted": false,
+  "terminal_rewards": {
+    "success": 1.0,
+    "failure": -0.5,
+    "cup_toppled": -1.0
+  },
+  "task": "Use the left gripper to pick up the two lids one at a time and place each lid on its corresponding cup, starting with the larger lid, followed by the smaller lid.",
+  "joint_names": [
+    "left_fr3v2_joint1",
+    "left_fr3v2_joint2",
+    "left_fr3v2_joint3",
+    "left_fr3v2_joint4",
+    "left_fr3v2_joint5",
+    "left_fr3v2_joint6",
+    "left_fr3v2_joint7",
+    "left_thumb_CMC_FE",
+    "left_thumb_CMC_AA",
+    "left_thumb_MCP_FE",
+    "left_thumb_MCP_AA",
+    "left_thumb_IP",
+    "left_index_MCP_FE",
+    "left_index_MCP_AA",
+    "left_index_PIP",
+    "left_index_DIP",
+    "left_middle_MCP_FE",
+    "left_middle_MCP_AA",
+    "left_middle_PIP",
+    "left_middle_DIP",
+    "left_ring_MCP_FE",
+    "left_ring_MCP_AA",
+    "left_ring_PIP",
+    "left_ring_DIP",
+    "left_pinky_CMC",
+    "left_pinky_MCP_FE",
+    "left_pinky_MCP_AA",
+    "left_pinky_PIP",
+    "left_pinky_DIP"
+  ],
+  "max_episode_seconds": 120.0,
+  "image_size": [
+    280,
+    280
+  ],
+  "required_success_milestones": [
+    "large_lift",
+    "large_seated",
+    "small_lift",
+    "small_seated"
+  ],
+  "scene_description": "现场是同一套三件叠放装配，不是两个杯。初始大银色盖体在左侧木板上，底部宽、顶部有短颈和开口；小银帽初始在中间黑垫上；唯一目标透明高杯在右侧棕垫上。先把大盖体的宽底口盖到透明杯口并释放放稳，再把小银帽盖到大盖体顶部短颈的开口并释放放稳。终态为透明杯、大银盖体、小银帽自下而上叠放，三个部件中心对齐。不要把银色盖体自身误认成另一个目标杯；小帽留在黑垫上、盖体仅悬停在透明杯上方、手仍托扶均未完成。",
+  "detail_roi": {
+    "camera": "cam0",
+    "source_shape": [
+      400,
+      640,
+      3
+    ],
+    "box_xyxy": [
+      320,
+      30,
+      480,
+      230
+    ]
+  },
+  "goal_reference_images": [
+    {
+      "path": "data/rewards/two_lid_sharpa.goal-a_48.jpg",
+      "sha256": "b4e6d256ad3fe0a93f1523ac50a97bf075cd4340a0a9bc2a2978ae2452ff2858"
+    },
+    {
+      "path": "data/rewards/two_lid_sharpa.goal-b_49.jpg",
+      "sha256": "d56dcb843d22d41da25f43a87ef8564581f4eb611091818b6a3617bba3c7525f"
+    }
+  ],
+  "review_all_outcomes": true,
+  "milestone_rewards_enabled": false
+}

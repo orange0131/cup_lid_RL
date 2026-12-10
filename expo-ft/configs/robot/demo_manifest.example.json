@@ -1,0 +1,7 @@
+{
+  "schema_version": 1,
+  "action_semantics": "absolute_joint_target_rad",
+  "action_source": "UNVERIFIED",
+  "continuous_frames": false,
+  "episodes": []
+}

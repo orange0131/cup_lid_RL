@@ -1,0 +1,30 @@
+# The existing Isaac 6.1 SDK is pinned in pixi.lock. This lock is a private
+# system-site-packages overlay; it never changes the SDK or Lia environment.
+# Core constraints must remain equal to that SDK. Pillow is the scoped
+# exception required by the pinned viser package (imported by XPolicyLab).
+-c isaac61-sdk-constraints.txt
+gymnasium==1.2.1
+prettytable==3.3.0
+h5py==3.14.0
+pyglet==1.5.31
+transformers==4.57.6
+einops==0.8.1
+hidapi==0.14.0.post2
+flatdict==4.0.0
+numpy-quaternion==2024.0.13
+yourdfpy==0.0.60
+viser==0.2.7
+cuda-core[cu12]==0.7.0
+transforms3d==0.4.2
+msgpack-numpy==0.4.8
+open3d==0.19.0
+onnx==1.18.0
+ffmpeg==1.4
+numpy==2.3.1
+pillow==11.3.0
+websockets==14.2
+trimesh==4.11.1
+packaging==26.0
+setuptools==84.0.0
+setuptools-scm==9.2.2
+wheel==0.45.1

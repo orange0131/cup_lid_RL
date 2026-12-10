@@ -1,0 +1,82 @@
+--- a/src/eval_client/eval_env.py
++++ b/src/eval_client/eval_env.py
+@@ -40,7 +40,7 @@
+     websockets.connect = connect_without_proxy
+ 
+ 
+-def create_eval_env(config, app, resume_state=None, **kwargs):
++def create_eval_env(config, app, resume_state=None, environment_only=False, **kwargs):
+     task_name = config.eval_cfg.get("task_name", None)
+     if task_name is None:
+         raise ValueError("Task name must be specified in eval_cfg!")
+@@ -86,6 +86,8 @@
+                 str(self.eval_seed) + "_" + self.additional_info,
+                 run_id,
+             )
++
++            self.save_dir = os.environ.get("LIA_ROBODOJO_NATIVE_DIR", self.save_dir)
+ 
+             if resume_state is not None:
+                 resumed_save_dir = resume_state.get("save_dir")
+@@ -174,6 +176,13 @@
+                 abandoned_layout_ids=abandoned_layout_ids,
+             )
+ 
++            self.robot_action_dim_info = get_robot_action_dim_info(env_cfg=self.eval_cfg)
++            self.model_client = None
++            self.last_native_reward = None
++            self.last_native_observation = {}
++            if environment_only:
++                return
++
+             self.deploy_cfg = config.deploy_cfg
+             self.port = self.deploy_cfg.get("port", None)
+             if self.port is None:
+@@ -242,7 +251,8 @@
+             self.robot_manager.set_robot_init_state()
+             self.reward_manager.init_state()
+ 
+-            self.model_client.call(func_name="reset")
++            if self.model_client is not None:
++                self.model_client.call(func_name="reset")
+ 
+         def setup_scene(self):
+             self.scene_manager.apply_saved_poses(env_idx_list=list(range(self.num_envs)))
+@@ -281,6 +291,7 @@
+                     self._stream_vision(env_idx, data[env_idx])
+                 env_data = deepcopy(data[env_idx])
+                 env_data["env_idx"] = env_idx
++                self.last_native_observation[env_idx] = env_data
+                 data_list.append(env_data)
+             return data_list
+ 
+@@ -769,6 +780,8 @@
+             return {self.current_env_seed_map[i] for i in env_idxs if i in self.current_env_seed_map}
+ 
+         def run_eval(self):
++            if environment_only:
++                raise RuntimeError("environment-only mode is driven by the external action loop")
+             self.run_reward()
+             if hasattr(self, "get_score"):
+                 self.get_score()
+@@ -781,6 +794,12 @@
+                 self.eval_one_episode_batch()
+             else:
+                 self.eval_one_episode()
++            self.finalize_eval(exist_envs)
++
++        def finalize_eval(self, exist_envs):
++            """Persist an externally driven episode using the native result path."""
++            if any(not self.end_flag[idx] for idx in exist_envs):
++                raise RuntimeError("cannot finalize an episode before native termination")
+             success = 0
+             process_scores = self.reward_manager.get_score() if hasattr(self, "get_score") else None
+             # Envs flagged unstable during the episode (e.g. make_kong's
+@@ -848,6 +867,7 @@
+                     final_check = True
+                     break
+             reward_list = self.reward_manager.get_reward(final_check=final_check)
++            self.last_native_reward = list(reward_list)
+             for env_idx in range(self.num_envs):
+                 if self.end_flag[env_idx]:
+                     continue

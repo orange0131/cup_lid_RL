@@ -1,0 +1,8 @@
+# Binary SDK versions from Lia's unchanged Isaac 6.1 feature / pixi.lock.
+isaacsim==6.1.0.0
+torch==2.11.0+cu128
+numpy==2.3.1
+warp-lang==1.17.0
+websockets==14.2
+trimesh==4.11.1
+packaging==26.0

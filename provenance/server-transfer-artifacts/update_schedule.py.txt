@@ -1,0 +1,105 @@
+"""Episode-boundary learner credits earned from accepted environment transitions."""
+
+import json
+from pathlib import Path
+
+
+class EpisodeUpdateSchedule:
+    def __init__(self, condition, transitions_per_update):
+        if type(transitions_per_update) is not int or transitions_per_update <= 0:
+            raise ValueError("transitions_per_update must be positive")
+        self.condition = condition
+        self.k = transitions_per_update
+        self.collected = self.completed = self.pending = self.remainder = 0
+        self.active = self.ready = self.closed = False
+
+    def add_episode(self, steps, *, ready):
+        if type(steps) is not int or steps <= 0:
+            raise ValueError("accepted episode must contain positive steps")
+        with self.condition:
+            if self.active:
+                raise RuntimeError("finish the previous update budget before collecting")
+            self.collected += steps
+            earned, self.remainder = divmod(self.remainder + steps, self.k)
+            self.pending += earned
+            self.ready = ready
+            self.condition.notify_all()
+            return earned
+
+    def runnable(self):
+        return self.ready and self.pending > 0 and not self.closed
+
+    def begin(self):
+        with self.condition:
+            if self.active or not self.runnable():
+                raise RuntimeError("no learner update credit available")
+            self.pending -= 1
+            self.active = True
+
+    def finish(self):
+        with self.condition:
+            if not self.active:
+                raise RuntimeError("no active learner update")
+            self.completed += 1
+            self.active = False
+            self.condition.notify_all()
+
+    def pause(self):
+        with self.condition:
+            self.ready = False
+            self.condition.notify_all()
+
+    def wait(self, check_error):
+        while True:
+            check_error()
+            with self.condition:
+                if self.closed:
+                    raise RuntimeError("learner schedule closed before budget finished")
+                if not self.ready or (not self.pending and not self.active):
+                    return
+                self.condition.wait(timeout=0.05)
+
+    def close(self):
+        with self.condition:
+            self.closed = True
+            self.condition.notify_all()
+
+    def snapshot(self):
+        with self.condition:
+            if self.active:
+                raise RuntimeError("checkpoint requires a completed learner update")
+            return dict(version=1, k=self.k, collected=self.collected,
+                        completed=self.completed, pending=self.pending, remainder=self.remainder)
+
+    def checkpoint_metadata(self):
+        """Return the state stored in the same Orbax commit as the model."""
+        return self.snapshot()
+
+    def save(self, checkpoint):
+        path = Path(checkpoint) / "update_schedule.json"
+        temp = path.with_suffix(".json.tmp")
+        temp.write_text(json.dumps(self.snapshot(), indent=2) + "\n")
+        temp.replace(path)
+
+    def restore(self, checkpoint, *, metadata=None):
+        """Restore an atomic checkpoint state, with a legacy sidecar fallback.
+
+        New checkpoints put this dictionary in Orbax ``custom_metadata``.  The
+        sidecar remains readable so checkpoints made by the first K-schedule
+        implementation can still be resumed when their model commit is valid.
+        """
+        if metadata is None:
+            path = Path(checkpoint) / "update_schedule.json"
+            if not path.exists():
+                raise ValueError("checkpoint has no K schedule state; use a new run from SFT")
+            state = json.loads(path.read_text())
+        else:
+            state = metadata
+        if state.get("version") != 1 or state.get("k") != self.k:
+            raise ValueError("checkpoint K schedule does not match this run")
+        values = [state[name] for name in ("collected", "completed", "pending", "remainder")]
+        if (any(type(v) is not int or v < 0 for v in values)
+                or state["remainder"] >= self.k
+                or state["collected"] != (state["completed"] + state["pending"]) * self.k + state["remainder"]):
+            raise ValueError("inconsistent checkpoint update credits")
+        self.collected, self.completed, self.pending, self.remainder = values

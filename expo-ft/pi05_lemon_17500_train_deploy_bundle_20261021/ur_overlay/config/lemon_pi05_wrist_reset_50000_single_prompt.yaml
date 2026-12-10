@@ -1,0 +1,49 @@
+# wrist_reset_20261008/50000 LoRA 单一 prompt 策略。
+server_host: 127.0.0.1
+server_port: 8001
+expected_policy_checkpoint_sha256: 405a8fa3b6a43d30a63da0ada83ea6e5bfd7b3c025fdc858791b4b93a0f985cb
+inference_timeout_s: 30
+robot_config: /home/descfly/hmj/ur/robot_control/config/ur_dual_arm_debug.yaml
+action_library: /home/descfly/hmj/ur/robot_control/config/arm_actions
+prompt: Scoop the lemon slice into the cup while the left hand supports it.
+control_hz: 10
+action_chunk_size: 20
+max_run_seconds: null
+trajectory_duration_s: 0.15
+max_arm_step_deg: 2
+dashboard_check_period_s: 2.0
+camera_timeout_s: 1.0
+camera_startup_timeout_s: 40.0
+max_camera_skew_ms: 150
+camera_sync_buffer_size: 32
+latency_compensation: true
+keep_hands_current: true
+camera_topics:
+  cam0: /cam0/color/image_raw
+  cam1: /cam1/color/image_raw
+  cam2: /cam2/color/image_raw
+left_hand_hold:
+- 0
+- 0
+- 192
+- 149
+- 149
+- 0
+- 255
+- 0
+- 0
+- 0
+- 0
+- 104
+- 116
+- 113
+- 101
+- 0
+- 60
+- 81
+- 78
+- 79
+home_action: Home_pos
+right_pickup_action: hand1
+right_pickup_velocity_deg_s: 2.0
+max_frame_age_s: 0.15

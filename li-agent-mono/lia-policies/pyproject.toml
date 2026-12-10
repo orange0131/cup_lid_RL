@@ -1,0 +1,21 @@
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[project]
+name = "lia-policies"
+version = "0.1.0"
+description = "Inspect policy adapters and scripted tasks"
+requires-python = ">=3.12"
+dependencies = ["numpy>=1.26,<3", "scipy>=1.12", "PyYAML>=6", "inspect-robots==0.59.0"]
+
+[project.optional-dependencies]
+transport = ["numpy<2", "openpi-client>=0.1.0", "websockets>=14"]
+rgbdwam = ["torch==2.11.0", "torchvision==0.26.0", "einops==0.8.1", "safetensors>=0.5", "transformers==5.19.0", "accelerate==1.15.0", "ftfy", "h5py", "pyarrow", "imageio-ffmpeg", "opencv-python-headless>=4.11", "hydra-core>=1.3,<1.4"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["lia_policies"]
+
+[tool.pytest.ini_options]
+addopts = "--import-mode=importlib"
+testpaths = ["tests"]

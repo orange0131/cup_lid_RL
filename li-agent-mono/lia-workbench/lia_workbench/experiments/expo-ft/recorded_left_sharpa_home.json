@@ -1,0 +1,18 @@
+{
+  "schema": "mix_drinks/drag_teaching_home/v1",
+  "side": "left",
+  "joint_names": [
+    "left_fr3v2_joint1", "left_fr3v2_joint2", "left_fr3v2_joint3",
+    "left_fr3v2_joint4", "left_fr3v2_joint5", "left_fr3v2_joint6", "left_fr3v2_joint7"
+  ],
+  "joint_position_rad": [
+    0.077267677,
+    0.638628066,
+    -0.579041183,
+    -1.976946950,
+    0.110427767,
+    2.317985058,
+    1.204886079
+  ],
+  "source": "operator_supplied_joint_radians"
+}

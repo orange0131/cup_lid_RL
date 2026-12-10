@@ -1,0 +1,19 @@
+{
+  "root": "records",
+  "endpoint": "unix://@REPO_ROOT@/.lia/run/robotd.sock",
+  "robotd_config": "../../data/robotd.yaml",
+  "host": "127.0.0.1",
+  "port": 8090,
+  "lease_s": 90,
+  "rpc_timeout_s": 10,
+  "startup_timeout_s": 400,
+  "shutdown_timeout_s": 45,
+  "robots": {
+    "isaac_fr3_mix": {
+      "backend": "pyroki",
+      "velocity": 0.1,
+      "acceleration": 0.2,
+      "tolerance": 0.02
+    }
+  }
+}

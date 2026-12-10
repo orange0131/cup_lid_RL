@@ -1,0 +1,11 @@
+string command_id
+string prompt
+float32 confidence
+---
+bool success
+bool complete
+float32 confidence
+string message
+---
+float32 progress
+string state

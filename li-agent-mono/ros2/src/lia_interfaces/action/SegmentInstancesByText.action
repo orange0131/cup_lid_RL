@@ -1,0 +1,12 @@
+string command_id
+string prompt
+float32 confidence
+---
+bool success
+int32 error_code
+string message
+sensor_msgs/Image[] segmentation_masks
+vision_msgs/Detection2DArray detections
+---
+float32 progress
+string state

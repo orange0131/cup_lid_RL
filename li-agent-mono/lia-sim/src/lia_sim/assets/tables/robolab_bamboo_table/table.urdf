@@ -1,0 +1,71 @@
+<?xml version="1.0"?>
+<!--
+  SPDX-License-Identifier: CC-BY-NC-SA-4.0
+  Copyright (c) 2026 NVIDIA Corporation.
+
+  Geometry-only URDF adaptation of RoboLab assets/fixtures/table_bamboo.usda
+  at commit 9db0aaf09d9fe5d4f37b168320788258c7012463. The five source USD
+  primitives are retained and their dimensions/poses are scaled to the measured
+  deployment envelope. The tabletop top is recentered at local Z=0.
+  See PROVENANCE.md for source version, attribution, and modifications.
+-->
+<robot name="robolab_bamboo_table">
+  <material name="bamboo">
+    <color rgba="0.72 0.52 0.25 1"/>
+  </material>
+  <material name="rusted_metal">
+    <color rgba="0.18 0.16 0.14 1"/>
+  </material>
+
+  <link name="table">
+    <visual name="top_visual">
+      <origin xyz="0 0 -0.01607142857142857" rpy="0 0 0"/>
+      <geometry><box size="0.80 1.20 0.03214285714285714"/></geometry>
+      <material name="bamboo"/>
+    </visual>
+    <collision name="top_collision">
+      <origin xyz="0 0 -0.01607142857142857" rpy="0 0 0"/>
+      <geometry><box size="0.80 1.20 0.03214285714285714"/></geometry>
+    </collision>
+
+    <visual name="leg_front_left_visual">
+      <origin xyz="0.32 0.48 -0.39107142857142857" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.023" length="0.7178571428571429"/></geometry>
+      <material name="rusted_metal"/>
+    </visual>
+    <collision name="leg_front_left_collision">
+      <origin xyz="0.32 0.48 -0.39107142857142857" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.023" length="0.7178571428571429"/></geometry>
+    </collision>
+
+    <visual name="leg_front_right_visual">
+      <origin xyz="0.32 -0.48 -0.39107142857142857" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.023" length="0.7178571428571429"/></geometry>
+      <material name="rusted_metal"/>
+    </visual>
+    <collision name="leg_front_right_collision">
+      <origin xyz="0.32 -0.48 -0.39107142857142857" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.023" length="0.7178571428571429"/></geometry>
+    </collision>
+
+    <visual name="leg_back_left_visual">
+      <origin xyz="-0.32 0.48 -0.39107142857142857" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.023" length="0.7178571428571429"/></geometry>
+      <material name="rusted_metal"/>
+    </visual>
+    <collision name="leg_back_left_collision">
+      <origin xyz="-0.32 0.48 -0.39107142857142857" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.023" length="0.7178571428571429"/></geometry>
+    </collision>
+
+    <visual name="leg_back_right_visual">
+      <origin xyz="-0.32 -0.48 -0.39107142857142857" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.023" length="0.7178571428571429"/></geometry>
+      <material name="rusted_metal"/>
+    </visual>
+    <collision name="leg_back_right_collision">
+      <origin xyz="-0.32 -0.48 -0.39107142857142857" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.023" length="0.7178571428571429"/></geometry>
+    </collision>
+  </link>
+</robot>

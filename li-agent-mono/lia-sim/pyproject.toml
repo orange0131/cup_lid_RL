@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lia-sim"
+version = "0.1.0"
+description = "Isaac Sim scenes and ROS 2 simulated devices for Lia policy validation"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = ["hydra-core>=1.3.2,<1.4", "numpy>=1.24,<3", "pyyaml>=6"]
+
+[project.optional-dependencies]
+robots = ["lia-robots>=0.1.0"]
+inspect = ["lia-robots>=0.1.0"]
+test = ["pytest>=8,<9"]
+
+[project.scripts]
+lia-sim = "lia_sim.__main__:main"
+lia-sim-validate = "lia_sim.validate:main"
+
+[project.entry-points."lia_sim.robot_backends"]
+ur5e = "lia_sim.robots.ur_arms:UR5eBackend"
+ur10e = "lia_sim.robots.ur_arms:UR10eBackend"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+namespaces = false
+
+[tool.setuptools.package-data]
+lia_sim = ["conf/*.json", "conf/*.yaml", "conf/scenes/*.yaml", "assets/**/*", "py.typed"]
+"lia_sim.libero_isaac" = ["sources/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

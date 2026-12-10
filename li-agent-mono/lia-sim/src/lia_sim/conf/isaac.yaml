@@ -1,0 +1,8 @@
+headless: false
+cameras: true
+seed: 0
+physics_hz: 120
+camera_hz: 30.0
+duration_s: 0.0
+output: logs/lia-sim/run
+startup_timeout_s: 60.0

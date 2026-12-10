@@ -1,0 +1,27 @@
+{
+  "algorithm_commit": "897cb917097c1d56a3fa7a517bf561b9e878036e",
+  "task_commit": "1146addb599438254623f6c16f6d84368803548b",
+  "adaptations": "Model imports use this package. Pi0Config inherits the shared Pi0Config for TrainConfig isinstance compatibility; pinned fields/methods remain intact.",
+  "files": {
+    "pi0.py": {
+      "training_path": "src/openpi/models/pi0.py",
+      "source_sha256": "17f78f38d1efd53bf5c8fc04818e183c6ce11849aa83ea723c2ef95ad40355ac",
+      "local_sha256": "c69b25d86fb8bd50dd4f9ffdea276894900198928e90c97fee2547d693c5c036"
+    },
+    "pi0_config.py": {
+      "training_path": "src/openpi/models/pi0_config.py",
+      "source_sha256": "acec62301930892841231227150b994f94a87b545add2258e2417952a4fd3a66",
+      "local_sha256": "5f90576afd9caef6280e0e6db738506c463cb74309b5bfa07ae37b8558404083"
+    },
+    "gemma.py": {
+      "training_path": "src/openpi/models/gemma.py",
+      "source_sha256": "dba1633f28017e313501a0b927996135c2100432cf8510d1d702da4c6520a9ff",
+      "local_sha256": "dba1633f28017e313501a0b927996135c2100432cf8510d1d702da4c6520a9ff"
+    },
+    "action_supervision.py": {
+      "training_path": "company_tasks/pi05/action_supervision.py",
+      "source_sha256": "290a261ddc071058d85fa2d094958ab1c35257077dc4bdc017d907cfa85b0f9c",
+      "local_sha256": "290a261ddc071058d85fa2d094958ab1c35257077dc4bdc017d907cfa85b0f9c"
+    }
+  }
+}

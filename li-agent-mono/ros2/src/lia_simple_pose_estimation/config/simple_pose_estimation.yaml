@@ -1,0 +1,19 @@
+lia_simple_pose_estimator:
+  ros__parameters:
+    action_name: "/lia/cut/perception/estimate_object_pose"
+    output_topic: "pose_estimation/output"
+    depth_image_topic: "/cam0/depth/image_raw"
+    camera_info_topic: "/cam0/color/camera_info"
+    target_frame: "lemon_tabletop"
+    base_frame: "lia_root"
+    camera_frame: ""
+    tabletop_frame: "lemon_tabletop"
+    depth_unit_scale: 0.001
+    max_sensor_time_offset_sec: 0.1
+    depth_cache_size: 120
+    max_observation_age_sec: 5.0
+    tf_lookup_timeout_sec: 0.2
+    default_timeout_sec: 2.0
+    poll_period_sec: 0.02
+    object_size_xyz: [0.03, 0.03, 0.03]
+    marker_topic: "/lia/cut/perception/detected_objects"

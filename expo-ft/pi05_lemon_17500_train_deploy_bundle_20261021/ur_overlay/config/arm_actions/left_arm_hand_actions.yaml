@@ -1,0 +1,44 @@
+schema_version: 1
+robot:
+  side: left
+  model: ur5e
+  ip: 172.16.0.8
+  serial: '31255700115'
+  unit: deg
+hand:
+  side: left
+  model: O30
+  joint_count: 20
+  unit: 0-255
+actions:
+  Home:
+    description: ''
+    updated_at: '2026-10-15T09:22:55.122239+00:00'
+    default_velocity_deg_s: 10.0
+    points:
+    - - -28.432237
+      - -81.669935
+      - -130.728468
+      - -20.209475
+      - 152.707443
+      - 140.065064
+    - - 167
+      - 8
+      - 165
+      - 165
+      - 20
+      - 161
+      - 0
+      - 7
+      - 1
+      - 0
+      - 0
+      - 0
+      - 0
+      - 5
+      - 0
+      - 3
+      - 0
+      - 23
+      - 0
+      - 0

@@ -1,0 +1,159 @@
+/**:
+  controller_manager:
+    ros__parameters:
+      update_rate: 1000
+      thread_priority: 98
+      overruns:
+        manage: false
+        print_warnings: false
+
+      left_arm_controller:
+        type: joint_trajectory_controller/JointTrajectoryController
+
+      left_streaming_controller:
+        type: lia_franka_controllers/JointImpedanceController
+
+      left_gello_controller:
+        type: lia_franka_controllers/JointImpedanceController
+
+      right_arm_controller:
+        type: joint_trajectory_controller/JointTrajectoryController
+
+      left_teach_controller:
+        type: lia_franka_controllers/GravityCompensationController
+
+      right_teach_controller:
+        type: lia_franka_controllers/GravityCompensationController
+
+      left_hold_controller:
+        type: lia_franka_controllers/GravityCompensationController
+
+      right_hold_controller:
+        type: lia_franka_controllers/GravityCompensationController
+
+      joint_state_broadcaster:
+        type: joint_state_broadcaster/JointStateBroadcaster
+
+      left_franka_robot_state_broadcaster:
+        type: franka_robot_state_broadcaster/FrankaRobotStateBroadcaster
+
+      right_franka_robot_state_broadcaster:
+        type: franka_robot_state_broadcaster/FrankaRobotStateBroadcaster
+
+  left_franka_robot_state_broadcaster:
+    ros__parameters:
+      robot_type: "fr3v2"
+      arm_prefix: "left"
+
+  right_franka_robot_state_broadcaster:
+    ros__parameters:
+      robot_type: "fr3v2"
+      arm_prefix: "right"
+
+  left_streaming_controller:
+    ros__parameters:
+      robot_type: fr3v2
+      arm_prefix: left
+      streaming_mode: true
+      goal_position_lower: [-2.9007400166666666, -1.8360900166666667, -2.9007400166666666, -3.077020016666667, -2.87630335, 0.43982265, -3.05083335]
+      goal_position_upper: [2.9007400166666666, 1.8360900166666667, 2.9007400166666666, -0.11693708333333333, 2.87630335, 4.62163335, 3.05083335]
+      goal_velocity_limit: 1.0
+      goal_acceleration_limit: 2.0
+      goal_jerk_limit: 20.0
+      goal_tracking_error: 0.25
+      k_gains: [600.0, 600.0, 600.0, 600.0, 250.0, 150.0, 50.0]
+      d_gains: [30.0, 30.0, 30.0, 25.0, 25.0, 25.0, 15.0]
+      command_timeout: 0.2
+      interpolation_min_s: 0.001
+      interpolation_max_s: 0.02
+      state_publish_rate: 200.0
+      coriolis_scale: 0.0
+
+  left_gello_controller:
+    ros__parameters:
+      robot_type: fr3v2
+      arm_prefix: left
+      gello_mode: true
+      k_alpha: 0.99
+      k_gains: [240.0, 240.0, 240.0, 240.0, 100.0, 60.0, 20.0]
+      d_gains: [20.0, 20.0, 20.0, 10.0, 10.0, 10.0, 5.0]
+      command_timeout: 0.2
+      coriolis_scale: 0.0
+
+  left_arm_controller:
+    ros__parameters:
+      open_loop_control: false
+      set_last_command_interface_value_as_state_on_activation: false
+      command_interfaces:
+        - effort
+      state_interfaces:
+        - position
+        - velocity
+      joints:
+        - left_fr3v2_joint1
+        - left_fr3v2_joint2
+        - left_fr3v2_joint3
+        - left_fr3v2_joint4
+        - left_fr3v2_joint5
+        - left_fr3v2_joint6
+        - left_fr3v2_joint7
+      gains:
+        left_fr3v2_joint1: {p: 600.0, d: 30.0, i: 1.0, i_clamp: 1.0}
+        left_fr3v2_joint2: {p: 600.0, d: 30.0, i: 1.0, i_clamp: 1.0}
+        left_fr3v2_joint3: {p: 600.0, d: 30.0, i: 1.0, i_clamp: 1.0}
+        left_fr3v2_joint4: {p: 600.0, d: 30.0, i: 1.0, i_clamp: 1.0}
+        left_fr3v2_joint5: {p: 250.0, d: 10.0, i: 1.0, i_clamp: 1.0}
+        left_fr3v2_joint6: {p: 150.0, d: 10.0, i: 1.0, i_clamp: 1.0}
+        left_fr3v2_joint7: {p: 50.0, d: 5.0, i: 1.0, i_clamp: 1.0}
+
+  right_arm_controller:
+    ros__parameters:
+      open_loop_control: false
+      set_last_command_interface_value_as_state_on_activation: false
+      command_interfaces:
+        - effort
+      state_interfaces:
+        - position
+        - velocity
+      joints:
+        - right_fr3v2_joint1
+        - right_fr3v2_joint2
+        - right_fr3v2_joint3
+        - right_fr3v2_joint4
+        - right_fr3v2_joint5
+        - right_fr3v2_joint6
+        - right_fr3v2_joint7
+      gains:
+        right_fr3v2_joint1: {p: 600.0, d: 30.0, i: 1.0, i_clamp: 1.0}
+        right_fr3v2_joint2: {p: 600.0, d: 30.0, i: 1.0, i_clamp: 1.0}
+        right_fr3v2_joint3: {p: 600.0, d: 30.0, i: 1.0, i_clamp: 1.0}
+        right_fr3v2_joint4: {p: 600.0, d: 30.0, i: 1.0, i_clamp: 1.0}
+        right_fr3v2_joint5: {p: 250.0, d: 10.0, i: 1.0, i_clamp: 1.0}
+        right_fr3v2_joint6: {p: 150.0, d: 10.0, i: 1.0, i_clamp: 1.0}
+        right_fr3v2_joint7: {p: 50.0, d: 5.0, i: 1.0, i_clamp: 1.0}
+
+  left_teach_controller:
+    ros__parameters:
+      robot_type: "fr3v2"
+      arm_prefix: "left"
+      wrench_frame: "left_fr3v2_stiffness"
+
+  right_teach_controller:
+    ros__parameters:
+      robot_type: "fr3v2"
+      arm_prefix: "right"
+      wrench_frame: "right_fr3v2_stiffness"
+
+  left_hold_controller:
+    ros__parameters:
+      robot_type: "fr3v2"
+      arm_prefix: "left"
+      wrench_frame: "left_fr3v2_stiffness"
+      start_in_hold: true
+
+  right_hold_controller:
+    ros__parameters:
+      robot_type: "fr3v2"
+      arm_prefix: "right"
+      wrench_frame: "right_fr3v2_stiffness"
+      start_in_hold: true

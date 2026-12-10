@@ -1,0 +1,26 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="lia_dual_fr3_wuji">
+  <xacro:include filename="$(find lia_robot_description)/urdf/dual_fr3.xacro"/>
+  <xacro:include filename="$(find lia_wuji_description)/urdf/left.xacro"/>
+  <xacro:include filename="$(find lia_wuji_description)/urdf/right.xacro"/>
+  <xacro:lia_dual_fr3 load_franka_hand="false"/>
+  <xacro:wuji_left_hand/>
+  <xacro:wuji_right_hand/>
+  <!-- UNCALIBRATED: these are assembly reference poses for viewing only.
+       Hand 2 extends along wrist -Z, while the FR3 flange points outward along +Z.
+       Roll pi aligns these directions and prevents the hand entering the forearm.
+       Replace xyz/rpy here with measured FR3 link8 -> Hand 2 Beta 2 wrist transforms.
+       These values must not be used as calibrated manipulation geometry. -->
+  <joint name="left_fr3v2_link8_to_l_wrist" type="fixed">
+    <parent link="left_fr3v2_link8"/>
+    <child link="l_wrist"/>
+    <origin xyz="0 0 0" rpy="3.141592653589793 0 0"/>
+  </joint>
+  <joint name="right_fr3v2_link8_to_r_wrist" type="fixed">
+    <parent link="right_fr3v2_link8"/>
+    <child link="r_wrist"/>
+    <origin xyz="0 0 0" rpy="3.141592653589793 0 0"/>
+  </joint>
+  <!-- Add task TCP fixed links/joints here once their measured transforms are known.
+       The hand root is not an assumed grasp/contact TCP. -->
+</robot>

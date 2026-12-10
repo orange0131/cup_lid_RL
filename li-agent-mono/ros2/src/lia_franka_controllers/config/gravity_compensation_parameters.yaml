@@ -1,0 +1,35 @@
+gravity_compensation_controller:
+  robot_type:
+    type: string
+    default_value: "fr3"
+  arm_prefix:
+    type: string
+    default_value: ""
+  wrench_frame:
+    type: string
+    default_value: "fr3_stiffness"
+  diagnostic_publish_rate:
+    type: int
+    default_value: 50
+    validation:
+      gt_eq<>: [1]
+  max_update_period:
+    type: double
+    default_value: 0.01
+    validation:
+      gt<>: [0.0]
+  start_in_hold:
+    type: bool
+    default_value: false
+  hold_k_gains:
+    type: double_array
+    default_value: [600.0, 600.0, 600.0, 600.0, 250.0, 150.0, 50.0]
+  hold_d_gains:
+    type: double_array
+    default_value: [50.0, 50.0, 50.0, 30.0, 20.0, 20.0, 10.0]
+  hold_effort_limits:
+    type: double_array
+    default_value: [87.0, 87.0, 87.0, 87.0, 12.0, 12.0, 12.0]
+  hold_effort_rate_limits:
+    type: double_array
+    default_value: [1000.0, 1000.0, 1000.0, 1000.0, 500.0, 500.0, 500.0]

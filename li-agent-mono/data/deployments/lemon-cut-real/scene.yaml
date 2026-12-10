@@ -1,0 +1,17 @@
+# ROS parameters for the original dual-FR3 reference installation.
+lia_scene_tf_publisher:
+  ros__parameters:
+    camera_info_topic: /cam0/color/camera_info
+    base_frame: lia_root
+    camera_frame: ''
+    camera_mount_frame: ''
+    tabletop_frame: lemon_tabletop
+    tf_lookup_timeout_sec: 0.5
+lia_tabletop_scene_publisher:
+  ros__parameters:
+    base_frame: lia_root
+    tabletop_frame: lia_root
+    tabletop_object_id: lemon_tabletop
+    tabletop_size_xyz: 0.8 1.2 0.04
+    tabletop_center_xyz: 0.0 0.0 -0.02
+    collision_object_topic: /collision_object

@@ -1,0 +1,50 @@
+# Local Python environments
+.direnv/
+.lia/
+.pixi/*
+!.pixi/config.toml
+.venv/
+venv/
+
+# Generated ROS builds and evaluation logs
+/build/
+/install/
+/log/
+ros2/build/
+ros2/install/
+ros2/log/
+logs/
+/data/models/
+outputs/
+.runtime/
+/lia-workbench/build/
+/lia-hub/web/node_modules/
+/lia-hub/web/dist/
+/data/benchmarks/robodojo/*.local.yaml
+
+# Python build, test and tool caches
+/lia-robots/build/
+/lia-sim/build/
+__pycache__/
+*.py[cod]
+*.egg-info/
+/dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Local secrets and operating-system metadata
+.env
+.env.*
+!.env.example
+!.env.template
+.DS_Store
+
+_refs/
+_refs/*
+
+# Recorded image payloads and external reward responses
+/tasks/test_jev/*.json

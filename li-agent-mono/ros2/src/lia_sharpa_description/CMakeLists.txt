@@ -1,0 +1,20 @@
+cmake_minimum_required(VERSION 3.16)
+project(lia_sharpa_description)
+
+find_package(ament_cmake REQUIRED)
+set(UPSTREAM "${CMAKE_CURRENT_SOURCE_DIR}/../vendor/sharpa_description")
+install(DIRECTORY urdf launch rviz DESTINATION share/${PROJECT_NAME}
+  PATTERN "__pycache__" EXCLUDE)
+install(FILES README.md "${UPSTREAM}/SOURCE.json" DESTINATION share/${PROJECT_NAME})
+install(FILES "${UPSTREAM}/LICENSE.txt" DESTINATION share/${PROJECT_NAME})
+install(FILES "${UPSTREAM}/NOTICE.txt" DESTINATION share/${PROJECT_NAME})
+install(FILES "${UPSTREAM}/wave_01/left_sharpa_wave/left_sharpa_wave.urdf" DESTINATION share/${PROJECT_NAME}/upstream RENAME left.urdf)
+install(DIRECTORY "${UPSTREAM}/wave_01/left_sharpa_wave/meshes/" DESTINATION share/${PROJECT_NAME}/meshes/left)
+install(FILES "${UPSTREAM}/wave_01/right_sharpa_wave/right_sharpa_wave.urdf" DESTINATION share/${PROJECT_NAME}/upstream RENAME right.urdf)
+install(DIRECTORY "${UPSTREAM}/wave_01/right_sharpa_wave/meshes/" DESTINATION share/${PROJECT_NAME}/meshes/right)
+
+if(BUILD_TESTING)
+  find_package(ament_cmake_pytest REQUIRED)
+  ament_add_pytest_test(description tests/test_sharpa_description.py)
+endif()
+ament_package()

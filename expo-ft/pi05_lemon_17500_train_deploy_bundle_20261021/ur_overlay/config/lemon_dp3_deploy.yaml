@@ -1,0 +1,28 @@
+server_host: 127.0.0.1
+server_port: 18765
+inference_timeout_s: 30
+robot_config: /home/descfly/hmj/ur/robot_control/config/ur_dual_arm_debug.yaml
+action_library: /home/descfly/hmj/ur/robot_control/config/arm_actions
+control_hz: 10
+max_run_seconds: 180
+trajectory_duration_s: 0.15
+max_arm_step_deg: 0.5
+dashboard_check_period_s: 2.0
+camera_timeout_s: 1.0
+camera_startup_timeout_s: 5.0
+depth_topic: /cam0/depth/image_raw
+camera_info_topic: /cam0/depth/camera_info
+depth_frame: cam0_color_optical_frame
+depth_scale_m: 0.001
+min_depth_m: 0.001
+max_depth_m: 10.0
+pixel_stride: 2
+voxel_size_m: 0.005
+num_points: 4096
+crop_min: [-0.662903, -0.3520081, 0.309]
+crop_max: [0.6319972, 0.6177792, 1.032753]
+clip_planes: []
+left_hand_hold: [0, 0, 192, 149, 149, 0, 255, 0, 0, 0, 0, 104, 116, 113, 101, 0, 60, 81, 78, 79]
+home_action: Home_pos
+right_pickup_action: hand1
+right_pickup_velocity_deg_s: 2.0

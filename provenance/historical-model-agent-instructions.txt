@@ -1,0 +1,67 @@
+# 项目开发约定
+
+## 用户确认的范围（2026-10-21）
+
+- 后续开发目录为 `/home/descfly/ws/expo-ft`；`/home/descfly/ws/online RL` 为历史参考目录。
+- 数据根目录为 `/home/descfly/company-remote-2/real/scoop-lemon`。读取源数据，转换结果和训练产物另存，不改写原始采集记录。
+- 当前任务是双 UR 铲柠檬片入杯，只训练机械臂的 EXPO-FT：有效动作是左臂 6 关节 + 右臂 6 关节，共 12 维；双手动作不进入学习策略或 EXPO 动作编辑输出。启动前用原有系统准备手部姿态；bridge 不控制手。
+- 用户此前确定基础权重为官方 pi05_base；2026-10-21 新提供已训练的 `17500`，后续 EXPO 初始化优先适配此 SFT checkpoint，用户报告其成功率约 80%（未独立复测）。replan_steps=8。内部模型动作维度/预测窗口与实际执行 12 维、每次执行 8 步分开处理。
+- 服务器为 8 张 RTX PRO 5000 72GB，机器人客户端为单张 RTX 5090。已开始不连接机器人的离线 EXPO 更新验证；真机动作尚未执行。
+
+## 已核查的数据元信息
+
+- 数据根目录 README 区分 legacy_camera_before_20261008 和 wrist_reset_20261008 两种相机版本；选择/合并数据前核对相机视野和标注。
+- 已读取 `datasets-pi05/wrist_reset_20261008/lemon_move_wrist_reset_20261008/meta/info.json`：robot_type=dual_ur_o30，224 episodes，77243 frames，数据 FPS=10。2026-10-26 已逐帧解码并通过正式加载器验证 212 个未拆分成功标注片段，共 74876 transitions；12 个拆分片段单列待核验。新 bundle 部署也确认 control_hz=10。
+- 该版本 action 为 12 维，顺序为左臂 shoulder_pan、shoulder_lift、elbow、wrist_1、wrist_2、wrist_3，然后右臂同序，字段后缀 .position。
+- observation.state 为 52 维，含双臂和双手；按该版本字段顺序，机械臂状态对应 state[0:6] 与 state[26:32]。后续转换按字段名校验，不能对其他数据版本盲用切片。
+- 三路图像：cam0 为 1280×800，cam1/cam2 为 640×480。实时相机键和 RGB/BGR 需核对；不能因离线字段为 cam0 就直接改 reward 的实时 camera_key。
+- task_snapshots/lemon_phase202_hq_base_30k 是另一份历史任务快照，记录 99 条筛选 episode；不能将其数量/划分当成当前 wrist_reset 数据集。
+- 只训练机械臂描述的是动作学习范围，不意味着冻结 VLA 所有网络参数。具体 SFT/checkpoint、状态输入、动作单位/绝对或增量语义、转换方式及在线 transition 对齐仍需从转换代码与实际记录核实。
+
+## Reward 当前状态
+
+- detector.py 导出 LemonInCupDetector 和 LemonRewardEvaluator；实现和工具见 client/real_utils/lemon_reward.py、lemon_reward_tool.py。
+- 固定主相机、固定杯位、每轮一片柠檬。先确认空杯，再稳定确认入杯，成功只奖励一次 1，其余为 0；每轮 reset 清空状态。
+- 标定位于 configs/reward/lemon_fixed_750x469 和 lemon_fixed_1280x800，按实际原图尺寸选择；默认 camera_key=main、BGR 仍需与实时接口匹配。
+- Reward 既有 19 项软件测试通过；用户成功视频回放在 29.2 秒触发一次奖励。此视频参与过标定修正，不是独立准确率评估；仍缺完整失败视频验证。
+- 评分需使用真实相机采集时间戳，随新观测更新。不能每执行 8 步才评分，否则可能超过 max_frame_gap=0.35 秒；后台评分也不能提前消费掉对应 transition 的一次性奖励。
+- 双 UR 环境为 client/envs/dual_ur_env.py，driver 为 dual_ur/bundle_driver.py，复用用户 bundle 的 UR 适配器、相机与限幅函数；DROID 可选 reward 接口不用于双 UR 执行。
+- 接入和验证说明见 docs/lemon_reward.md、docs/lemon_reward_validation.md。
+
+
+## 当前 SFT 初始化候选：17500
+
+- 参数路径：`/home/descfly/ws/expo-ft/17500/params`。
+- assets_dir：`/home/descfly/ws/expo-ft/17500/assets`；asset_id：`ur_o30/lemon_wrist_nextstate_no_stationary`。
+- 随附 norm_stats 的 state/actions 都是 12 维，应与权重配套使用。
+- 服务器 25 个文件（含哈希缓存文件）已逐文件通过 SHA256 校验，Orbax 权重恢复已验证。没有 train_state，不能当作原优化器恢复点。
+- 历史 OpenPI 中找到匹配资产名的 `pi05_lemon_arm12_nextstate_filtered` 配置；新 bundle 已确认同一模型与变换、full FT；GPU 权重恢复已验证，完整更新以验证报告为准。nextstate/去静止帧的监督数据不能直接当成连续在线 RL transition。
+- 当前已补齐 OpenPI expo_ft 依赖（46407a4）、双 UR 适配及启动脚本；CPU/mock 验证不代表 GPU 训练或真机验证。详情见 docs/lemon_checkpoint_17500.md。
+
+## 新部署依据与入口
+
+- 以 `pi05_lemon_17500_train_deploy_bundle_20261021` 的训练和部署脚本为主，不修改该参考 bundle。
+- 说明：`docs/lemon_expo_quickstart.md`；配置：`configs/model/expo_dual_ur_config.py`、`configs/task/lemon_dual_ur.py`、`configs/robot/lemon_17500_bridge.json`。
+- 原部署每次执行 20 步；EXPO 按用户要求执行 8 步，需要重新测量成功率。不要把原 80% 直接当作新配置结果。
+- 当前是服务器 GPU0 推理、其余 GPU 更新，ROS 客户端逐步执行和评分，不是本地 5090 推理同步权重方案。
+- 初始 replay 必须使用连续真实命令数据和明确 outcome manifest；训练候选不等于任务成功。示例 manifest 故意为空，不能直接启动。
+- 机器人每轮人工准备/reset，无自动清杯或自动回零。bundle bridge 默认 1 秒命令超时 hold，strict RPC 禁止断线重发；预热在连接机器人之前完成。
+- 用户已提供 SSH 登录；已连接服务器并向其 /mnt/data/users/shicheng/workspace/code/expo-ft 部署。环境、17500 权重和数据已就位。验证产物位于本机与远端 `.deploy/validation-20261026`；完整更新须以 `update_validation.json` 的 `status=passed` 和日志标记为准，不能把启动/编译当作通过。真机验证仍未执行。
+
+## 2026-10-26 离线验证入口
+
+- `scripts/lemon/prepare_demos.py` 生成成功清单、待核验片段和完整数据加载报告。成功标签依据用户确认，未独立逐条视觉审定；拆分片段不自动赋成功或失败标签。
+- 数据源 `/mnt/data/users/shicheng/workspace/data/lemon_move_wrist_reset_20261008`；成功清单 `.deploy/validation-20261026/success_manifest.json`，212 条，数据验证通过 74876 transitions。
+- `train_pi_robo_async.py --offline_smoke_steps=2` 复用正式模型/回放/完整更新路径，在创建机器人环境前返回。运行说明 `docs/lemon_offline_validation.md`。
+- 修复新运行提前 mkdir checkpoint 导致拒绝启动的问题；推理状态剥离优化器和未使用 EMA，保持原 params 采样语义；说明性 policy_metadata 不再作为 JIT 动态输入。
+- 全量训练清单需要 replay_capacity 至少容纳 74876 transitions；默认的两条启动数据和 capacity=10000 不代表全量配置。
+
+
+## 2026-10-26 完整离线 EXPO 验证已通过
+
+- 最终运行 `offline_validation_20261026_l`，退出码 0，本地报告 `.deploy/validation-20261026/update_validation.json` 为 `status=passed`；服务器原始报告位于 `.deploy/validation-20261026/runs/offline_validation_20261026_l/`。
+- 使用 17500、前两条成功 demo（974 transitions）、batch=8、FSDP=4、UTD=1、replan_steps=8，π0.5 full FT。π0.5/critic/encoder/editor/temperature 全部完成两步并检测到实际参数变化；loss/梯度有限，更新后动作 `(50,12)` 有限。软件回归 34 项通过。
+- Blackwell 启动用 `bash scripts/lemon/with_blackwell_runtime.sh COMMAND ...`：显式加载项目独立 NCCL 2.28.9、cuDNN 9.8.0 和系统 CUDA 12.8 库。安装与复现命令见 `docs/lemon_offline_validation.md`。不要以 pip 包版本代替实际动态库版本；报告记录加载版本。
+- Compute Sanitizer 确认旧 NCCL SendRecv 的共享内存越界发生于 AllToAll；psum/AllGather 单独通过不足以验通 FSDP。正式入口已在加载模型前检查 psum 和 all_to_all。当前单机需要 NCCL_SOCKET_IFNAME=lo 避免默认 ansm0 bootstrap 卡住。
+- 参数对比必须按固定全局坐标映射到本地 shard 后取小片段；直接比较第一个本地 shard 会因重分片错位，全局 JAX 切片又可能聚合整个权重导致额外 OOM。
+- 本次使用物理 GPU 7 推理、1/2/3/4 更新；已退出并释放这些卡。未来运行先核对空闲情况。本次未连接机器人、未保存新训练 checkpoint，未验证长期训练吞吐、网络实时性和 checkpoint 保存恢复。

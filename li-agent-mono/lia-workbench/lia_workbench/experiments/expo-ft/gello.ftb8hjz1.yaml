@@ -1,0 +1,91 @@
+left:
+  port: /dev/serial/by-id/usb-FTDI_USB__-__Serial_Converter_FTB8HJZ1-if00-port0
+  expected_serial: FTB8HJZ1
+  direction_correction:
+  - 1
+  - 1
+  - 1
+  - -1
+  - 1
+  - 1
+  - 1
+  joint_sensitivity:
+  - 0.7
+  - 0.7
+  - 1.0
+  - 1.0
+  - 2.0
+  - 2.0
+  - 2.0
+  max_relative_delta:
+  - 1.5
+  - 1.5
+  - 1.5
+  - 1.5
+  - 1.5
+  - 1.5
+  - 1.5
+  joint_limit_margin:
+  - 0.0580148003
+  - 0.0367218003
+  - 0.0580148003
+  - 0.0296008293
+  - 0.057526067
+  - 0.041818107
+  - 0.061016667
+right:
+  port: /dev/serial/by-id/usb-ROBOTIS_OpenRB-150_66B7BAA350323952582E3120FF05021D-if00
+  expected_serial: 66B7BAA350323952582E3120FF05021D
+  direction_correction:
+  - 1
+  - 1
+  - 1
+  - 1
+  - 1
+  - 1
+  - 1
+  joint_sensitivity:
+  - 0.7
+  - 0.7
+  - 1.0
+  - 1.0
+  - 1.0
+  - 1.0
+  - 1.0
+  max_relative_delta:
+  - 5.8014800334
+  - 3.6721800334
+  - 5.8014800334
+  - 2.9600829334
+  - 5.7526067
+  - 4.1818107
+  - 6.1016667
+  joint_limit_margin:
+  - 0.0580148003
+  - 0.0367218003
+  - 0.0580148003
+  - 0.0296008293
+  - 0.057526067
+  - 0.041818107
+  - 0.061016667
+baudrate: 57600
+joint_ids:
+- 1
+- 2
+- 3
+- 4
+- 5
+- 6
+- 7
+standard_signs:
+- 1
+- -1
+- 1
+- -1
+- 1
+- 1
+- 1
+ready_timeout: 5.0
+stale_timeout: 0.25
+max_joint_jump: 0.35
+max_target_velocity: 0.8

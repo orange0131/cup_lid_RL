@@ -1,0 +1,121 @@
+{
+  "schema_version": 1,
+  "canonical_urdf": "lychee_dual_fr3_lsharpa_rg20.urdf",
+  "source_installation": {
+    "root_link": "lychee_root",
+    "support_link": "dual_arm_45_base_link",
+    "source_xacro": "lychee_dual_fr3.urdf.xacro",
+    "semantic_root_joint": {
+      "parent": "lychee_root",
+      "child": "dual_arm_45_base_link",
+      "xyz": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rpy": [
+        0.0,
+        0.0,
+        3.141592653589793
+      ]
+    },
+    "semantic_axes": {
+      "front": "+X",
+      "left": "+Y",
+      "up": "+Z"
+    },
+    "left_mount_joint": {
+      "parent": "dual_arm_45_base_link",
+      "child": "left_base",
+      "xyz": [
+        -0.038,
+        -0.18,
+        0.304
+      ],
+      "rpy": [
+        -0.5567600306,
+        0.568977337,
+        -2.4626595739
+      ]
+    },
+    "right_mount_joint": {
+      "parent": "dual_arm_45_base_link",
+      "child": "right_base",
+      "xyz": [
+        -0.038,
+        0.18,
+        0.304
+      ],
+      "rpy": [
+        0.5567600306,
+        0.568977337,
+        2.4626595739
+      ]
+    },
+    "flange_interface": "DIN ISO 9409-1-A50, 4 x M6",
+    "left_hand_mount_joint": {
+      "parent": "left_fr3v2_link8",
+      "child": "left_hand_flange",
+      "xyz": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rpy": [
+        0.0,
+        0.0,
+        3.141592653589793
+      ]
+    },
+    "right_hand_mount_joint": {
+      "parent": "right_fr3v2_link8",
+      "child": "right_hand_flange",
+      "xyz": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rpy": [
+        0.0,
+        0.0,
+        4.71238898038469
+      ]
+    }
+  },
+  "source_revisions": [
+    {
+      "name": "litchi_tree_policy",
+      "revision": "d60ab1812eb080fd8bb75699bff40d1d7e5f269f"
+    },
+    {
+      "name": "sharpa-urdf-usd-xml",
+      "revision": "6eea427eb24189519f32b9f21674cd534d3f973c"
+    }
+  ],
+  "right_hand": {
+    "requested_model": "G20",
+    "asset_model": "L20",
+    "side": "right",
+    "fallback_reason": "Official archive/lhg20 has only a left hand; user permits official L20 right fallback.",
+    "repository": "https://github.com/linker-bot/linkerhand-urdf",
+    "revision": "075cc7d42cc1e756bdcbece0fc069a0779fc5237",
+    "path": "L20/right/linkerhand_l20_right.urdf",
+    "mount": {
+      "parent": "right_fr3v2_link8",
+      "child": "right_g20_base_link",
+      "xyz": [
+        0,
+        0,
+        0
+      ],
+      "rpy": [
+        0,
+        0,
+        4.71238898038469
+      ],
+      "physical_calibration_verified": false
+    }
+  },
+  "independent_dof_count": 52,
+  "movable_joint_count": 57
+}

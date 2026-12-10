@@ -1,0 +1,18 @@
+name: lemon_tabletop
+entities:
+  - name: table
+    kind: urdf
+    asset: package://lia_sim/assets/tables/robolab_bamboo_table/table.urdf
+    position: [0.29, 0.0, 0.0]
+  - name: lemon
+    kind: obj
+    asset: package://lia_sim/assets/objects/meshy_lemon/lemon.obj
+    position: [0.48, 0.14, 0.07]
+    size: [0.04738570436480253, 0.04738570436480253, 0.04738570436480253]
+    mesh_up_axis: Y
+    dynamic: true
+    mass_kg: 0.12
+    color: [1.0, 0.68, 0.015]
+    semantic_label: lemon
+cameras:
+  - name: overview

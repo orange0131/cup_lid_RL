@@ -1,0 +1,31 @@
+{
+  "files.exclude": {
+    "**/__pycache__": true,
+    "**/*.pyc": true,
+    "**/*.pyo": true,
+    "**/*.egg-info": true,
+    "**/.pytest_cache": true,
+    "**/.mypy_cache": true,
+    "**/.ruff_cache": true,
+    "**/.cache": true,
+    "**/.pixi": true,
+    "**/.venv": true,
+    "**/venv": true,
+    "**/.direnv": true,
+    "**/node_modules": true,
+    "**/.svelte-kit": true,
+    "**/.vite": true,
+    "**/htmlcov": true,
+    "**/.coverage": true,
+    "**/.coverage.*": true,
+    "**/.DS_Store": true,
+    "build": true,
+    "install": true,
+    "log": true,
+    "ros2/build": true,
+    "ros2/install": true,
+    "ros2/log": true
+  },
+  "python-envs.defaultEnvManager": "renan-r-santos.pixi-code:pixi",
+  "python-envs.defaultPackageManager": "renan-r-santos.pixi-code:pixi"
+}

@@ -1,0 +1,70 @@
+system:
+  ros_domain_id: 44
+  startup_timeout: 30.0
+  action_timeout: 60.0
+
+pairs:
+  - name: ur_right_hand
+    enabled: true
+    arm:
+      type: ur
+      # 已通过 Dashboard 自动识别：UR5 + PolyScope 5.x，对应官方驱动 ur5e。
+      robot_type: ur5e
+      ip: "172.16.0.8"
+      dashboard_port: 29999
+      dashboard_timeout: 2.0
+      # 这份历史联合配置实际绑定现场左臂，使用双 Driver 的 /left 接口。
+      joint_state_topic: "/left/joint_states"
+      trajectory_action: "/left/scaled_joint_trajectory_controller/follow_joint_trajectory"
+      robot_program_running_topic: "/left/io_and_status_controller/robot_program_running"
+      speed_scaling_topic: "/left/speed_scaling_state_broadcaster/speed_scaling"
+      resend_robot_program_service: "/left/io_and_status_controller/resend_robot_program"
+      joint_prefix: "left_"
+      dashboard_client_node: "/left/dashboard_client"
+      state_timeout: 2.0
+      steady_velocity_rad_s: 0.01
+      goal_tolerance_deg: 1.0
+      joint_limit_deg: 360.0
+      min_trajectory_duration: 1.0
+    hand:
+      # 当前接入的是左手，须与驱动的 /cb_left_hand_* 话题保持一致。
+      type: linker_hand_o30
+      side: left
+      model: O30
+      comm_type: libcanbus
+      canfd_device: 0
+      frame_id: 1
+      is_touch: false
+      state_timeout: 1.0
+      ros_python: "/usr/bin/python3"
+    plan:
+      # 按出现顺序执行：长度 6 = 机械臂(deg)，长度 20 = 灵巧手(0~255)
+      points:
+        - [170, 255, 255, 202, 162, 71, 181, 0, 255, 255, 255, 0, 252, 255, 249, 154, 0, 255, 255, 255] #1
+        - [-38.69, -120.47, -124.36, -156.76, -121.01, -36.58]
+        - [172, 0, 169, 169, 162, 170, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] #5
+        - [-34.38, -118.74, -82.40, -156.74, -121.01, -36.58]
+        - [59, 231, 169, 169, 162, 170, 255, 0, 0, 0, 0, 0, 0, 0, 0, 255, 0, 0, 0, 0] #4
+        - [-38.69, -120.47, -124.36, -156.76, -121.01, -36.58]
+        - [242, 255, 69, 158, 207, 71, 140, 0, 0, 0, 255, 0, 0, 0, 249, 154, 0, 0, 0, 255] #3
+        - [-34.38, -118.74, -82.40, -156.74, -121.01, -36.58]
+        - [242, 255, 69, 219, 162, 71, 140, 0, 0, 255, 255, 0, 0, 255, 249, 154, 0, 0, 255, 255] #2
+        - [-38.69, -120.47, -124.36, -156.76, -121.01, -36.58]
+        - [170, 255, 255, 202, 162, 71, 181, 0, 255, 255, 255, 0, 252, 255, 249, 154, 0, 255, 255, 255] #1
+        - [-34.38, -118.74, -82.40, -156.74, -121.01, -36.58]
+      # 默认不允许脚本自行上电，也不在任务后下电/停止 External Control。
+      auto_power_on: false
+      power_off: false
+      stop_program_after_plan: false
+
+      # UR 单点轨迹速度采用 deg/s；加速度值保留为上层配置，当前由控制器插值。
+      acceleration_deg_s2: 20.0
+      velocity_deg_s: 10.0
+      arm_timeout: 60.0
+      arm_settle_time: 0.5
+      arm_stability_delta_deg: 0.1
+      arm_start_delay: 0.2
+
+      hand_timeout: 15.0
+      hand_settle_time: 0.5
+      hand_stability_delta: 1.0

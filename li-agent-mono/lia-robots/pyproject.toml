@@ -1,0 +1,44 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lia-robots"
+version = "0.1.0"
+description = "Headless Lia robot interfaces and ROS 2 device adapters"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = ["hydra-core>=1.3.2,<1.4", "inspect-robots>=0.59.0,<1", "numpy>=1.26,<3", "scipy>=1.15,<1.19"]
+
+[project.optional-dependencies]
+test = ["pytest>=8,<9"]
+h264 = ["av>=17.1,<18"]
+remote = ["websockets>=15,<18", "msgpack>=1.0,<2"]
+pyroki = [
+    "pyroki @ git+https://github.com/chungmin99/pyroki.git@388e43e1fc0d0ee382968d3dd72970fd62a0450c",
+    "jaxls @ git+https://github.com/brentyi/jaxls.git@50a58be88c5ef74532f09e3f55268b4f02c490e3",
+    "jax[cpu]==0.12.0",
+]
+
+[project.scripts]
+robotd = "lia_robots.daemon.__main__:main"
+lia-robots-daemon = "lia_robots.daemon.__main__:main"
+lia-robots-calibration-tf = "lia_robots.transport.calibration_ros:main"
+
+[project.entry-points."inspect_robots.embodiments"]
+lia_mock = "lia_robots.robots.mock:MockEmbodiment"
+franka_lsharpa_rg20 = "lia_robots.robots.franka_lsharpa_rg20:franka_lsharpa_rg20"
+franka_sharpa = "lia_robots.robots.franka_sharpa:franka_sharpa"
+franka_wuji = "lia_robots.robots.franka_wuji:franka_wuji"
+
+ur5e = "lia_robots.ur5e.embodiment:ur5e"
+ur10e = "lia_robots.ur10e.embodiment:ur10e"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+lia_robots = ["resources/models/**/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

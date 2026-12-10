@@ -1,0 +1,23 @@
+color_fps: 10
+color_format: MJPG
+depth_fps: 10
+depth_format: Y16
+align_target_stream: COLOR
+enumerate_net_device: true
+device_preset: AMR Perception
+enable_depth: true
+depth_registration: true
+align_mode: HW
+enable_color: true
+enable_color_auto_exposure: true
+enable_color_undistortion: true
+enable_point_cloud: false
+enable_colored_point_cloud: false
+enable_left_ir: false
+enable_right_ir: false
+sync_mode: standalone
+trigger_out_enabled: false
+software_trigger_enabled: false
+enable_frame_sync: true
+time_domain: global
+enable_sync_host_time: true

@@ -1,0 +1,11 @@
+# SCM syntax highlighting & preventing 3-way merges
+pixi.lock merge=binary linguist-language=YAML linguist-generated=true -diff
+third_party/litchi_hardware/*.whl filter=lfs diff=lfs merge=lfs -text
+
+# Unified diffs mark empty context lines with a single space.
+data/benchmarks/robodojo/*.patch whitespace=-blank-at-eol
+
+# Retain source bytes and hashes for upstream license/provenance documents.
+lia-policies/lia_policies/openpi/LICENSE* whitespace=-blank-at-eol
+lia-sim/src/lia_sim/libero_isaac/sources/* whitespace=-blank-at-eol
+lia-policies/lia_policies/lemon_cut/data/*.csv -text whitespace=cr-at-eol

@@ -1,0 +1,49 @@
+# 2250动作策略 + 189条新版六状态识别器；必须显式 --auto-phases。
+server_host: 127.0.0.1
+server_port: 8001
+inference_timeout_s: 30
+robot_config: /home/descfly/hmj/ur/robot_control/config/ur_dual_arm_debug.yaml
+action_library: /home/descfly/hmj/ur/robot_control/config/arm_actions
+phase_tasks_file: /home/descfly/Downloads/lemon_pi05_2250_deploy_bundle/tasks.jsonl
+prompt: >-
+  Scoop the lemon slice into the cup while the left hand supports it. Current phase: state 0 (initial approach).
+control_hz: 10
+action_chunk_size: 5
+max_run_seconds: 60
+trajectory_duration_s: 0.15
+max_arm_step_deg: 1
+dashboard_check_period_s: 2.0
+camera_timeout_s: 1.0
+camera_startup_timeout_s: 40.0
+max_camera_skew_ms: 150
+camera_sync_buffer_size: 32
+latency_compensation: true
+keep_hands_current: true
+camera_topics:
+  cam0: /cam0/color/image_raw
+  cam1: /cam1/color/image_raw
+  cam2: /cam2/color/image_raw
+left_hand_hold: [0, 0, 192, 149, 149, 0, 255, 0, 0, 0, 0, 104, 116, 113, 101, 0, 60, 81, 78, 79]
+home_action: Home_pos
+right_pickup_action: hand1
+right_pickup_velocity_deg_s: 2.0
+
+# 使用图像拍摄时刻附近的机器人反馈，避免状态和图像错位。
+max_frame_age_s: 0.15
+phase_agent:
+  model_path: /home/descfly/Convert_data/outputs/lemon_phase_agent_v3_189/model.pt
+  python_path: /home/descfly/hmj/ur/.venv-phase/bin/python
+  device: cpu
+  timeout_s: 1.0
+  max_observation_age_s: 0.75
+  poll_interval_s: 0.2
+  temporal:
+    tau_s: 0.2
+    threshold: 0.45
+    completion_threshold: 0.65
+    margin: 0.10
+    min_dwell_s: [1.0, 0.6, 0.3, 0.6, 0.5]
+    sustain_s: 0.6
+    completion_sustain_s: 1.0
+    min_observations: 3
+    max_gap_s: 1.5

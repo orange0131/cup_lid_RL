@@ -1,0 +1,3 @@
+#!/usr/bin/env python3
+from lia_moveit_isaac.readiness import main
+raise SystemExit(main())

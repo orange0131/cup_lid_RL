@@ -1,0 +1,20 @@
+sam3_segment_by_text:
+  ros__parameters:
+    action_name: "/lia/cut/perception/sam3_segment_by_text"
+    instances_action_name: "/lia/cut/perception/sam3_segment_instances_by_text"
+    color_image_topic: "/cam0/color/image_raw"
+    mask_image_topic: "/lia/cut/perception/mask"
+    mask_encoding: "mono8"
+    default_prompt: "lemon"
+    default_confidence: 0.5
+    use_cuda_autocast: true
+    hf_hub_offline: true
+    # Empty requires LIA_SAM3_CHECKPOINT in the environment; weights are not
+    # vendored. An explicit path overrides the environment.
+    model_checkpoint_path: ""
+    # HF config.json is metadata, not a config input for the SAM3 conda builder.
+    model_config_path: ""
+    # A unified bringup may start the task before the delayed primary camera
+    # publishes its first frame. Keep the action alive instead of failing the BT.
+    initial_image_timeout_sec: 30.0
+    max_image_age_sec: 1.0

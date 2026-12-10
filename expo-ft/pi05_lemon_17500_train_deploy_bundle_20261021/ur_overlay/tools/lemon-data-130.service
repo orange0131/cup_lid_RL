@@ -1,0 +1,14 @@
+[Unit]
+Description=Lemon verified archive cleanup and 130-bag DP3 dataset conversion
+
+[Service]
+Type=exec
+WorkingDirectory=/home/descfly/hmj/ur
+ExecStart=/home/descfly/Convert_data/.runtime/bin/python /home/descfly/hmj/ur/tools/lemon_data_pipeline.py run
+Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PYTHONNOUSERSITE=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+RemainAfterExit=yes
+KillMode=control-group
+TimeoutStopSec=60
+Nice=10
+StandardOutput=append:/home/descfly/lemon-pipeline-130/pipeline.log
+StandardError=inherit

@@ -1,0 +1,13 @@
+{
+  "revision": "a6d6ae073cc707dba946599f48361e2c9d22a9ce",
+  "assets": {
+    "calibration/extrinsics.json": {
+      "source": "data/assets/calibration/dual_fr3_reference/v1/extrinsics.json",
+      "sha256": "9f655f34d7510edbbeb2d901f7bc8d99978572a12879875e37f9ccf2052e1534"
+    },
+    "scene.yaml": {
+      "source": "data/configs/lemon_cut/scene.yaml",
+      "sha256": "7758450eaeb9437c5a3e1e85bb10ad0bd79be6acd432573039c7412d265935e1"
+    }
+  }
+}

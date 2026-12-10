@@ -1,0 +1,23 @@
+# Copy to your own instance file and fill the physical identities.
+robot_type: franka_lsharpa_rg20
+robot_id: cell_a
+device_ids:
+  left_arm: ""
+  right_arm: ""
+  left_hand: ""
+  right_hand: ""
+left_arm:
+  state_topic: /left/franka/joint_states
+  action: /left/left_arm_controller/follow_joint_trajectory
+right_arm:
+  state_topic: /right/franka/joint_states
+  action: /right/right_arm_controller/follow_joint_trajectory
+left_hand: {state_topic: /sharpa/left/joint_states, command_topic: /sharpa/left/command}
+right_hand:
+  state_topic: /cb_right_hand_state
+  command_topic: /cb_right_hand_control_cmd
+  info_topic: /cb_right_hand_info
+# Cameras are optional: add each one as `name: {topic, width, height}` and its serial under device_ids.
+cameras: {}
+# Optional absolute path to measured installation data; see data/calibration/installation.example.yaml.
+calibration_file: null

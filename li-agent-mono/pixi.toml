@@ -1,0 +1,313 @@
+[workspace]
+authors = ["boilcy <0x6c6379@gmail.com>"]
+channels = ["conda-forge"]
+name = "lia-workspace"
+platforms = [
+    "linux-64",
+    { platform = "linux-64", cuda = "12.9", glibc = "2.34" },
+    { name = "isaac61-linux", platform = "linux-64", cuda = "12.9", glibc = "2.35" },
+]
+version = "0.1.0"
+
+[pypi-options]
+index-url = "https://mirrors.cernet.edu.cn/pypi/web/simple"
+extra-index-urls = ["https://pypi.org/simple"]
+
+[dependencies]
+python = "3.12.*"
+nodejs = "22.*"
+
+[environments]
+default = { features = ["humble", "build", "inspect", "sam3", "rgbdwam"] }
+expo-ft = { features = ["single-franka", "build", "expo-hardware"] }
+isaac61 = { features = ["isaac61"], no-default-feature = true }
+recording = { features = ["recording"] }
+mcp = { features = ["mcp"] }
+mcp-ros = { features = ["humble", "build", "mcp", "mcp-ros"] }
+agnes = { features = ["agnes"], no-default-feature = true }
+policies = { features = ["policies"] }
+tooling = { features = ["tooling"], no-default-feature = true }
+
+[feature.tooling]
+platforms = ["linux-64"]
+
+[feature.tooling.dependencies]
+python = "3.12.*"
+ruff = "==0.14.14"
+pre-commit = "==4.5.1"
+
+[feature.tooling.tasks]
+format = "ruff format --config ruff.toml ."
+format-check = "ruff format --config ruff.toml --check ."
+lint = "ruff check --config ruff.toml ."
+quality-check = { depends-on = ["format-check", "lint"], description = "Check first-party Python formatting and lint without modifying files" }
+hooks-check = "pre-commit run --all-files"
+
+[feature.policies]
+platforms = ["linux-64-cuda-12-9-glibc-2-34", "isaac61-linux"]
+
+[feature.policies.pypi-dependencies]
+pytest = ">=8,<9"
+hatchling = ">=1.26"
+lia-policies = { path = "lia-policies", editable = true, extras = ["transport"] }
+
+[feature.policies.activation.env]
+PYTEST_DISABLE_PLUGIN_AUTOLOAD = "1"
+
+[feature.policies.tasks]
+openpi-check = "python -m pytest lia-policies/tests/openpi -q"
+pi05-car-check = "python -m pytest lia-policies/tests/pi05_car -q"
+rgbdwam-check = "python -m pytest lia-policies/tests/rgbdwam -q"
+lemon-cut-check = "python -m pytest lia-policies/tests/lemon_cut -q"
+
+[feature.recording]
+platforms = ["linux-64-cuda-12-9-glibc-2-34", "isaac61-linux"]
+
+[feature.recording.pypi-dependencies]
+lia-workbench = { path = "lia-workbench", editable = true, extras = ["test", "review"] }
+
+[feature.recording.tasks]
+workbench-web-build = "npm --prefix lia-hub/web ci && npm --prefix lia-hub/web run build"
+recording-check = { cmd = "python -m pytest lia-workbench/tests/test_recording.py lia-workbench/tests/test_recording_isolation.py lia-workbench/tests/test_run.py -q", env = { PYTEST_DISABLE_PLUGIN_AUTOLOAD = "1" }, description = "Check standalone recording without robots, Inspect or ROS" }
+workbench-check = { cmd = "python -m pytest lia-workbench/tests/test_history.py lia-workbench/tests/test_execution.py lia-workbench/tests/test_server.py -q", env = { PYTEST_DISABLE_PLUGIN_AUTOLOAD = "1" }, description = "Check local Workbench execution, history and HTTP without robot dependencies" }
+
+[feature.mcp]
+platforms = ["linux-64-cuda-12-9-glibc-2-34", "isaac61-linux"]
+
+[feature.mcp.pypi-dependencies]
+lia-workbench = { path = "lia-workbench", editable = true, extras = ["test", "review", "mcp"] }
+lia-robots = { path = "lia-robots", editable = true, extras = ["remote", "pyroki"] }
+
+[feature.mcp.activation.env]
+PYTEST_DISABLE_PLUGIN_AUTOLOAD = "1"
+JAX_PLATFORMS = "cpu"
+
+[feature.mcp-ros.pypi-dependencies]
+lia-sim = { path = "lia-sim", editable = true }
+
+[feature.agnes]
+platforms = ["linux-64"]
+
+[feature.agnes.dependencies]
+nodejs = ">=24.10,<25"
+
+[feature.agnes.tasks]
+agnes-sdk-install = { cmd = "npm exec --yes --package=pnpm@10.34.5 -- pnpm --dir {{ upstream }} --filter @agnes/sdk... install --frozen-lockfile --ignore-scripts", args = [{ arg = "upstream", default = ".lia/agnes-upstream" }] }
+
+# Isaac owns its tested Python/CUDA dependency set; the policy stack runs separately.
+[feature.isaac61]
+platforms = ["isaac61-linux"]
+
+[feature.isaac61.dependencies]
+python = "3.12.*"
+hydra-core = ">=1.3.6,<1.4"
+packaging = "==26.0" # isaacsim-core 6.1.0.0 requires this exact version
+# The matching Python binding is available from conda-forge.
+tinyobjloader = "==2.0.0rc13"
+
+[feature.isaac61.pypi-options]
+index-url = "https://pypi.org/simple"
+
+[feature.isaac61.pypi-dependencies]
+lia-sim = { path = "lia-sim", editable = true, extras = ["robots"] }
+lia-robots = { path = "lia-robots", editable = true }
+isaacsim = { version = "==6.1.0.0", extras = ["all", "extscache"] }
+torch = { version = "==2.11.0", index = "https://download.pytorch.org/whl/cu128" }
+torchvision = { version = "==0.26.0", index = "https://download.pytorch.org/whl/cu128" }
+torchaudio = { version = "==2.11.0", index = "https://download.pytorch.org/whl/cu128" }
+# Only this dependency needs NVIDIA's index; other packages resolve from PyPI.
+opencv-python-headless-noffmpeg = { version = "==4.14.0.94rc1", index = "https://pypi.nvidia.com" }
+
+[feature.isaac61.activation.env]
+ROS_DISTRO = "humble"
+# Official bundled ROS libraries must be visible before Kit starts.
+LD_LIBRARY_PATH = "${CONDA_PREFIX}/lib/python3.12/site-packages/isaacsim/exts/isaacsim.ros2.core/humble/lib${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
+
+[feature.isaac61.tasks]
+sim-run = { cmd = "python -m lia_sim --robot-config data/robots/franka_lsharpa_rg20.isaac.yaml", description = "Run the composed Isaac workcell; accepts scene and runtime overrides" }
+sim-world = { cmd = "python -m lia_sim", description = "Run an Isaac scene with optional robot integrations" }
+sim-sharpa = { cmd = "python -m lia_sim --robot-config data/robots/franka_sharpa.isaac.yaml", description = "Run the dual FR3v2 and dual Sharpa Wave assembly in Isaac" }
+sim-wuji = { cmd = "python -m lia_sim --robot-config data/robots/franka_wuji.isaac.yaml", description = "Run the dual FR3v2 and dual Wuji Hand 2 Beta 2 assembly in Isaac" }
+# Isaac simulator process
+isaacsim = { cmd = "isaacsim", description = "Launch the official Isaac Sim 6.1 application" }
+
+[feature.sam3.dependencies]
+einops = "*"
+huggingface_hub = "*"
+pycocotools = "*"
+pytorch-gpu = "==2.12.0"
+sam3 = "==0.1.0.20260515"
+torchvision = "==0.27.1"
+cuda-version = "12.9.*"
+
+[feature.sam3.tasks]
+# Vision services and runtime check
+sam3 = "ros2 launch lia_sam3_segmentation sam3.launch.py"
+sam3-check = "python -m lia_sam3_segmentation.check_runtime"
+simple-pose = "ros2 launch lia_simple_pose_estimation simple_pose_estimation.launch.py"
+
+[feature.rgbdwam.dependencies]
+h5py = ">=3.16,<4"
+
+[feature.rgbdwam.pypi-dependencies]
+transformers = ">=5.13,<6"
+accelerate = ">=1.14,<2"
+ftfy = ">=6.3,<7"
+
+[feature.humble]
+channels = ["https://prefix.dev/robostack-humble"]
+platforms = ["linux-64-cuda-12-9-glibc-2-34"]
+
+[feature.humble.dependencies]
+ros-humble-desktop = "*"
+ros-humble-moveit = "==2.5.9"
+ros-humble-ros2-control = "*"
+ros-humble-ros2-controllers = "*"
+ros-humble-generate-parameter-library = "*"
+ros-humble-vision-msgs = "*"
+ros-humble-simulation-interfaces = "*"
+ros-humble-cv-bridge = "*"
+ros-humble-xacro = "*"
+ros-humble-joint-state-publisher = "*"
+ros-humble-camera-info-manager = "*"
+ros-humble-image-publisher = "*"
+ros-humble-compressed-image-transport = "*"
+ros-humble-compressed-depth-image-transport = "*"
+ros-humble-theora-image-transport = "*"
+ros-humble-diagnostic-updater = "*"
+ros-humble-backward-ros = "*"
+libfranka = "==0.20.4"
+eigen = "3.*"
+numpy = ">=1.24,<3"
+pillow = ">=10"
+pyyaml = "*"
+
+[feature.humble.pypi-dependencies]
+litchi-hardware = { version = "==0.1.9", extras = ["sharpa"], index = "https://pypi.litchibot.top/simple/" }
+wuji-sdk = "==2026.8.31"
+
+[feature.expo-hardware]
+channels = ["https://prefix.dev/robostack-humble"]
+platforms = ["linux-64-cuda-12-9-glibc-2-34"]
+
+[feature.expo-hardware.dependencies]
+ros-humble-vision-msgs = "*"
+ros-humble-desktop = "*"
+ros-humble-moveit = "==2.5.9"
+ros-humble-ros2-control = "*"
+ros-humble-ros2-controllers = "*"
+ros-humble-generate-parameter-library = "*"
+ros-humble-xacro = "*"
+ros-humble-joint-state-publisher = "*"
+ros-humble-camera-info-manager = "*"
+ros-humble-image-publisher = "*"
+ros-humble-image-proc = "*"
+ros-humble-compressed-image-transport = "*"
+ros-humble-compressed-depth-image-transport = "*"
+ros-humble-theora-image-transport = "*"
+ros-humble-diagnostic-updater = "*"
+ros-humble-backward-ros = "*"
+libfranka = "==0.20.4"
+eigen = "3.*"
+nlohmann_json = "*"
+libusb = "*"
+python-can = ">=4,<5"
+pyusb = ">=1,<2"
+tabulate = "*"
+wcwidth = "*"
+
+[feature.expo-hardware.pypi-dependencies]
+litchi-hardware = { version = "==0.1.9", extras = ["sharpa"], index = "https://pypi.litchibot.top/simple/" }
+
+[feature.expo-hardware.tasks]
+expo-hardware-check = { cmd = "python ros2/check_expo_hardware.py", description = "Check ROS packages, Python imports and native driver libraries without opening devices" }
+expo-ros-build = { cmd = "colcon --log-base ros2/log/expo-ft build --base-paths ros2/src --packages-ignore sharpa_driver wuji_hand_driver lia_sam3_segmentation lia_simple_pose_estimation lia_scene_calibration --packages-select franka_description franka_msgs franka_hardware franka_semantic_components franka_robot_state_broadcaster lia_interfaces lia_franka_controllers lia_sharpa_description lia_wuji_description lia_robot_description lia_moveit orbbec_camera_msgs orbbec_camera linker_hand_o30i_ros2_sdk lia_bringup --build-base ros2/build/expo-ft --install-base ros2/install/expo-ft --parallel-workers 2 --cmake-args -DBUILD_TESTING=OFF -DCMAKE_BUILD_TYPE=Release -DPython_EXECUTABLE=$CONDA_PREFIX/bin/python -DPython3_EXECUTABLE=$CONDA_PREFIX/bin/python", env = { CMAKE_BUILD_PARALLEL_LEVEL = "2" }, description = "Build the complete EXPO station in the expo-ft ROS underlay without connecting hardware" }
+expo-hardware = { cmd = "ros2 launch lia_bringup expo_ft.launch.py", description = "Start the EXPO Franka, O30i and Orbbec station in one Pixi ROS environment" }
+
+[feature.single-franka]
+channels = ["https://prefix.dev/robostack-humble"]
+platforms = ["linux-64-cuda-12-9-glibc-2-34"]
+
+[feature.single-franka.dependencies]
+pytest = ">=8,<9"
+ros-humble-ros-base = "*"
+ros-humble-control-msgs = "*"
+ros-humble-cv-bridge = "*"
+numpy = ">=1.26,<3"
+opencv = ">=4.11,<5"
+
+[feature.single-franka.pypi-dependencies]
+lia-robots = { path = "lia-robots", editable = true, extras = ["test"] }
+lia-policies = { path = "lia-policies", editable = true }
+lia-workbench = { path = "lia-workbench", editable = true, extras = ["test", "review"] }
+dynamixel-sdk = "==4.1.0"
+
+[feature.single-franka.activation.env]
+PYTEST_DISABLE_PLUGIN_AUTOLOAD = "1"
+ROS_DOMAIN_ID = "43"
+
+[feature.single-franka.activation]
+scripts = ["ros2/activate.bash"]
+
+[feature.single-franka.tasks]
+expo-ft-check = "python -m pytest lia-policies/tests/pi05_single_franka lia-robots/tests/test_single_franka.py lia-robots/tests/test_gello_input.py lia-robots/tests/test_gello_impedance.py lia-robots/tests/test_streaming_arm.py lia-workbench/tests/test_expo_ft.py lia-workbench/tests/test_expo_gello.py lia-workbench/tests/test_expo_rollout.py lia-workbench/tests/test_expo_jev_reward.py lia-workbench/tests/test_expo_rtc_rollout.py -q"
+
+[feature.humble.activation]
+scripts = ["ros2/activate.bash"]
+
+[feature.build.dependencies]
+c-compiler = "*"
+cxx-compiler = "*"
+cmake = ">=3.16,<4"
+ninja = "*"
+make = "*"
+pkg-config = "*"
+colcon-common-extensions = "*"
+# Humble launch_testing uses pytest hooks removed in newer releases.
+pytest = ">=8,<9"
+# ament_python/colcon still consume setup.py tests_require.
+setuptools = ">=68,<72"
+ros-humble-ament-cmake-gtest = "*"
+ros-humble-ament-cmake-pytest = "*"
+
+[feature.build.tasks]
+# General ROS build and regression
+ros-build = { cmd = "colcon --log-base ros2/log/pixi-humble build --base-paths ros2/src --packages-ignore orbbec_camera orbbec_camera_msgs --build-base ros2/build/pixi-humble --install-base ros2/install/pixi-humble --parallel-workers 4 --cmake-args -DBUILD_TESTING=OFF -DCMAKE_BUILD_TYPE=Release -DPython_EXECUTABLE=$CONDA_PREFIX/bin/python -DPython3_EXECUTABLE=$CONDA_PREFIX/bin/python", description = "Build Lia and Franka packages using the Pixi Python and toolchain" }
+ros-check = { cmd = "python -m pytest ros2/src/lia_*/test* -q", depends-on = ["ros-build"], description = "Run Lia Python, interface and launch regressions after building" }
+
+# Device drivers
+camera-build = { cmd = "colcon --log-base ros2/log/pixi-humble build --base-paths ros2/src --packages-select orbbec_camera_msgs orbbec_camera --build-base ros2/build/pixi-humble --install-base ros2/install/pixi-humble --parallel-workers 2 --cmake-args -DBUILD_TESTING=OFF -DCMAKE_BUILD_TYPE=Release -DPython_EXECUTABLE=$CONDA_PREFIX/bin/python -DPython3_EXECUTABLE=$CONDA_PREFIX/bin/python", env = { CMAKE_BUILD_PARALLEL_LEVEL = "4" }, description = "Build Orbbec camera and messages with the Pixi Python" }
+hand-drivers-build = { cmd = "colcon --log-base ros2/log/pixi-humble build --base-paths ros2/src/vendor/sharpa_driver ros2/src/vendor/wuji_hand_driver ros2/src/vendor/linker_hand_o30_ros2_sdk third_party/linkerhand-ros2-sdk/linker_hand_ros2_sdk ros2/src/lia_bringup --build-base ros2/build/pixi-humble --install-base ros2/install/pixi-humble --symlink-install --cmake-args -DBUILD_TESTING=OFF", description = "Build Sharpa, Wuji, LinkerHand and O30 ROS drivers and Lia launch files" }
+hand-drivers-check = "python -B -m pytest ros2/src/vendor/sharpa_driver/test ros2/src/vendor/wuji_hand_driver/test ros2/src/lia_bringup/test -q"
+
+# The simulated plant: vendor Franka model deps, shared C++ controllers and MoveIt
+# launch, built with Lia tests enabled. Never starts hardware.
+ros-sim-deps-build = { cmd = "colcon --log-base ros2/log/pixi-humble build --base-paths ros2/src --packages-up-to franka_robot_state_broadcaster franka_description --build-base ros2/build/pixi-humble --install-base ros2/install/pixi-humble --executor sequential --cmake-args -DBUILD_TESTING=OFF -DCMAKE_BUILD_TYPE=Release -DPython_EXECUTABLE=$CONDA_PREFIX/bin/python -DPython3_EXECUTABLE=$CONDA_PREFIX/bin/python", description = "Build the vendored Franka model, semantic and state-broadcaster dependencies without vendor lint tooling; compilation does not connect hardware" }
+ros-sim-build = { cmd = "colcon --log-base ros2/log/pixi-humble build --base-paths ros2/src --packages-ignore orbbec_camera orbbec_camera_msgs --packages-select lia_interfaces lia_scene_calibration lia_sharpa_description lia_wuji_description sharpa_driver wuji_hand_driver lia_sam3_segmentation lia_simple_pose_estimation lia_franka_controllers lia_robot_description lia_moveit lia_bringup --build-base ros2/build/pixi-humble --install-base ros2/install/pixi-humble --executor sequential --cmake-args -DBUILD_TESTING=ON -DCMAKE_BUILD_TYPE=Release -DPython_EXECUTABLE=$CONDA_PREFIX/bin/python -DPython3_EXECUTABLE=$CONDA_PREFIX/bin/python", depends-on = ["ros-sim-deps-build"], description = "Build the simulation, shared controllers, model and MoveIt launch with Lia tests enabled; never start hardware" }
+ros-sim-controller-check = { cmd = "ctest --test-dir ros2/build/pixi-humble/lia_franka_controllers --output-on-failure", env = { ROS_LOCALHOST_ONLY = "1" }, description = "Synthetic-interface C++ controller and effort-plant tests; run ros-sim-build first" }
+
+[feature.inspect.dependencies]
+av = ">=17.1,<18"
+hydra-core = ">=1.3.6,<1.4"
+
+[feature.inspect.pypi-dependencies]
+lia-policies = { path = "lia-policies", editable = true }
+lia-workbench = { path = "lia-workbench", editable = true, extras = ["review"] }
+lia-sim = { path = "lia-sim", editable = true, extras = ["inspect"] }
+inspect-robots = ">=0.59.0,<1"
+lia-robots = { path = "lia-robots", editable = true, extras = ["remote", "h264", "pyroki", "test"] }
+
+[feature.inspect.tasks]
+sim-check = { cmd = "python -m pytest lia-sim/tests -q", env = { ROS_LOCALHOST_ONLY = "1", PYTEST_DISABLE_PLUGIN_AUTOLOAD = "1" }, description = "Check scenes, clocks, asset contracts and simulated device protocols without Isaac" }
+sim-validate = { cmd = "python -m lia_sim.validate --robot-config data/robots/franka_lsharpa_rg20.isaac.yaml", description = "Actuate a running Isaac robot and verify measured physics, cameras and episode reset" }
+sim-g20-hands-validate = { cmd = "python -m lia_sim.validate_g20_hands", description = "Actuate all 22 Sharpa and 16 G20 controls against independent native feedback" }
+sim-robots-validate = { cmd = "python -m lia_sim.validate_robots", description = "Independently validate FK/IK, execution, daemon and Inspect against a running Isaac robot" }
+sim-ur-validate = { cmd = "python -m lia_sim.validate_ur", description = "Validate native UR motion, TCP, RGB, reset, stop, daemon and Inspect against a running Isaac profile" }
+robots-check = { cmd = "python -m pytest lia-robots/tests -q", env = { ROS_LOCALHOST_ONLY = "1", PYTEST_DISABLE_PLUGIN_AUTOLOAD = "1" }, description = "Check offline robots, typed daemon, Inspect and isolated ROS/MoveIt integration" }
+robots-image-check = { cmd = "python -m pytest lia-robots/tests/test_image_codec.py lia-robots/tests/test_h264_codec.py lia-robots/tests/test_image_transport.py lia-robots/tests/test_image_codec_extension.py -q", env = { PYTEST_DISABLE_PLUGIN_AUTOLOAD = "1" }, description = "Check lossless/H.264 RGB transport, negotiation and independent-process sessions without devices" }
+robots-remote-check = { cmd = "python -m pytest lia-robots/tests/test_remote.py lia-robots/tests/test_robotd.py lia-robots/tests/test_remote_ros.py lia-robots/tests/test_robotd_management.py lia-robots/tests/test_robotd_launch.py lia-robots/tests/test_runtime_paths.py -q", env = { ROS_LOCALHOST_ONLY = "1", PYTEST_DISABLE_PLUGIN_AUTOLOAD = "1" }, description = "Check Unix/WebSocket embodiments, worker isolation and all three device protocols; requires lia-robots[remote]" }
+robots-motion-check = { cmd = "python -m pytest lia-robots/tests/test_motion.py lia-robots/tests/test_planning.py lia-robots/tests/test_moveit_backend.py lia-robots/tests/test_start_bounds.py -q", env = { ROS_LOCALHOST_ONLY = "1", JAX_PLATFORMS = "cpu", PYTEST_DISABLE_PLUGIN_AUTOLOAD = "1" }, description = "Check timed trajectories and PyRoki/MoveIt contracts; requires lia-robots[pyroki]" }
+sensor-recording-check = { cmd = "python -m pytest lia-robots/tests/test_sensors.py lia-workbench/tests/test_inspect_recording.py lia-workbench/tests/test_inspect_rollout.py -q", env = { ROS_LOCALHOST_ONLY = "1", PYTEST_DISABLE_PLUGIN_AUTOLOAD = "1" }, description = "Check Inspect rollout semantics and sensor recordings through local and remote embodiments" }
+lemon-experiment-check = { cmd = "python -m pytest lia-workbench/tests/test_lemon_cut_experiment.py lia-robots/tests/test_lemon_cut_adapters.py -q", env = { ROS_LOCALHOST_ONLY = "1", PYTEST_DISABLE_PLUGIN_AUTOLOAD = "1" }, description = "Check lemon-cut experiment composition with local fakes and isolated ROS gain services; no devices" }
+robots-moveit-check = { cmd = "python -m pytest lia-robots/tests/test_moveit_native.py -q", env = { LIA_MOVEIT_NATIVE = "1", ROS_LOCALHOST_ONLY = "1", JAX_PLATFORMS = "cpu", PYTEST_DISABLE_PLUGIN_AUTOLOAD = "1" }, description = "Check isolated native MoveIt OMPL, Pilz LIN and dual-arm planning; no devices; requires lia-robots[pyroki]" }
+robots-jtc-check = { cmd = "python -m pytest lia-robots/tests/test_native_jtc.py -q -s", env = { LIA_ROBOTS_NATIVE_JTC_TEST = "1", ROS_LOCALHOST_ONLY = "1", PYTEST_DISABLE_PLUGIN_AUTOLOAD = "1" }, description = "Validate continuous target replacement and stop with native ROS JTC and virtual joints; no hardware" }

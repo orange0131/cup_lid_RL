@@ -1,0 +1,22 @@
+{
+  "source": "User Meshy download located in Chrome downloads history",
+  "downloaded_at": "2026-09-11T17:30:26+08:00",
+  "source_site": "https://www.meshy.ai/",
+  "archive_name": "Lemon_0911093025_generate_obj.zip",
+  "archive_member": "Meshy_AI_Lemon_on_Wood_0911093025_generate_obj/Meshy_AI_Lemon_on_Wood_0911093025_generate.obj",
+  "source_bounds": [
+    [
+      -0.95119,
+      -0.61353,
+      -0.669015
+    ],
+    [
+      0.948117,
+      0.606066,
+      0.666725
+    ]
+  ],
+  "vertex_count": 59614,
+  "source_units": "unspecified",
+  "texture": "No MTL, texture, UV or vertex colors in the downloaded archive; yellow preview material supplied by scene config"
+}

@@ -1,0 +1,49 @@
+required-version = "==0.14.14"
+target-version = "py312"
+line-length = 88
+include = ["*.py", "*.pyi"]
+force-exclude = true
+respect-gitignore = true
+extend-exclude = [
+    "third_party",
+    "vendor",
+    "vendored",
+    "generated",
+    "_generated",
+    "*_pb2.py",
+    "*_pb2_grpc.py",
+    ".pixi",
+    ".lia",
+    ".runtime",
+    "_refs",
+    "env",
+    "envs",
+    ".env",
+    ".envs",
+    ".venvs",
+    "__pycache__",
+    "build",
+    "install",
+    "log",
+    "logs",
+    "outputs",
+    "data",
+    "datasets",
+    "models",
+    "artifacts",
+    "checkpoints",
+]
+unsafe-fixes = false
+
+[per-file-target-version]
+"lia-benchmarks/**/*.py" = "py310"
+
+[lint]
+select = ["E9", "F63", "F7", "F82"]
+fixable = []
+
+[format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "lf"
+docstring-code-format = false

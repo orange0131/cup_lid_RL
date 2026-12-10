@@ -1,0 +1,25 @@
+robot_type: franka_lsharpa_rg20
+robot_id: dual_fr3_real
+startup_timeout_s: 30.0
+device_ids:
+  left_arm: "172.16.26.3"
+  right_arm: "172.16.26.2"
+  left_hand: "CD559038CD54"
+  right_hand: "can0"
+  cam0: "CP4E46300096"
+  cam1: "CP4E463000BA"
+left_arm:
+  state_topic: /left/franka/joint_states
+  action: /left/left_arm_controller/follow_joint_trajectory
+right_arm:
+  state_topic: /right/franka/joint_states
+  action: /right/right_arm_controller/follow_joint_trajectory
+left_hand: {state_topic: /sharpa/left/joint_states, command_topic: /sharpa/left/command}
+right_hand:
+  state_topic: /cb_right_hand_state
+  command_topic: /cb_right_hand_control_cmd
+  info_topic: /cb_right_hand_info
+calibration_file: null
+cameras:
+  cam0: {topic: /cam0/color/image_raw, width: 1280, height: 800}
+  cam1: {topic: /cam1/color/image_raw, width: 1280, height: 800}

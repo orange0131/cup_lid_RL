@@ -1,0 +1,13 @@
+The filtered measured-velocity joint-impedance law in gello_control.hpp is
+adapted from wuphilipp/gello_software, commit
+204f53a64bef89471a1e483b0f874f755fbd2d3a:
+ros2/src/franka_fr3_arm_controllers/src/joint_impedance_controller.cpp,
+JointImpedanceController::calculateTauDGains_.
+
+franka_fr3_arm_controllers
+Copyright 2025 Franka Robotics GmbH
+Licensed under the Apache License, Version 2.0; see LICENSE.gello.
+
+Lia adaptations: seven-joint Eigen helper, existing realtime command mailbox,
+bounded torque and torque rate, relative-target input, timeout hold, and
+controller feedback. The upstream automatic initial-pose move is not used.

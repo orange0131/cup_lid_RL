@@ -1,0 +1,18 @@
+Orbbec Gemini 435Le retained vendor closure
+
+ROS wrapper source license:
+  Copyright 2024 Orbbec Ltd.
+  Apache License 2.0
+  https://github.com/orbbec/OrbbecSDK_ROS2/tree/v2-main
+
+Bundled SDK version: 2.8.6
+SDK source/release license: MIT with separately licensed third-party libraries
+and proprietary extensions.
+  https://github.com/orbbec/OrbbecSDK_v2/tree/v2.8.6
+
+The SDK license and EULA are preserved under SDK/LICENSE.txt and
+SDK/End User License Agreement.txt. This notice does not replace either text.
+
+The retained wrapper is derived from upstream repository revision
+d60ab1812eb080fd8bb75699bff40d1d7e5f269f and contains only the selected
+Gemini 435Le runtime closure.

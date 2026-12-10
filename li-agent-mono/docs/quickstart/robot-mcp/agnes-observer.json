@@ -1,0 +1,21 @@
+{
+  "source_instance_id": "lab-agent",
+  "sessions": [
+    "USER_SELECTED_SESSION"
+  ],
+  "upstream_directory": "../agnes-upstream",
+  "checkpoint_directory": "agnes-monitor",
+  "agnes": {
+    "transport": {
+      "kind": "unix",
+      "path": "/absolute/path/to/agnesd.sock"
+    },
+    "auth": {
+      "kind": "local"
+    }
+  },
+  "monitor": {
+    "url": "http://127.0.0.1:8090/api/monitor/events",
+    "bearer_file": "monitor-token"
+  }
+}

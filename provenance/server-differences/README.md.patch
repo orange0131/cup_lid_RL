@@ -1,0 +1,11 @@
+--- local/README.md
++++ server/README.md
+@@ -17,8 +17,6 @@
+ ## 单左 FR3v2 杯盖任务（7499 / RTC 5999）
+ 
+ 27 上运行 EXPO，机器人工作站使用 li-agent-mono。两路图像、七维关节动作及原 20 Hz 模型契约的配置、shadow 启动与在线训练剩余条件见 [单臂双端部署](docs/single_franka_li_agent.md)。新增 5999 delta 权重与本地 RTC 独立入口，旧 7499 保留。reward 使用本地 li-agent 的 OpenRouter Jev 适配，真实评分与控制时序仍须验收。
+-
+-左 Franka＋Sharpa 的 29 维／30 Hz 纯模型服务及训练期 RTC 前缀条件化见 [Sharpa 模型部署](docs/sharpa_model_deployment.md)。
+ 
+ ## 双 UR 柠檬任务（17500）
+ 

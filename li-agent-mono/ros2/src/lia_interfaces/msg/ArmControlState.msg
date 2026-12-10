@@ -1,0 +1,11 @@
+std_msgs/Header header
+uint64 control_id
+uint64 command_sequence
+bool holding
+bool valid
+string[] joint_names
+float64[] reference_position
+float64[] reference_velocity
+float64[] position
+float64[] velocity
+float64[] effort

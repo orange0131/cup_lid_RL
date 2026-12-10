@@ -1,0 +1,28 @@
+# Official simulator dependencies (RoboDojo pinned Dockerfile / install.sh).
+# Python 3.11.15. Model serving and training dependencies are excluded.
+--index-url https://pypi.tuna.tsinghua.edu.cn/simple
+--extra-index-url https://pypi.nvidia.com
+--extra-index-url https://download.pytorch.org/whl/cu128
+isaacsim[all,extscache]==5.1.0
+torch==2.7.0+cu128
+torchvision==0.22.0+cu128
+torchaudio==2.7.0+cu128
+numpy==1.26.0
+packaging==23.0
+typing_extensions==4.12.2
+filelock==3.13.1
+websockets==12.0
+scipy==1.15.3
+warp-lang==1.11.0
+opencv-python-headless==4.11.0.86
+transforms3d==0.4.2
+msgpack-numpy==0.4.8
+open3d==0.19.0
+omegaconf==2.3.0
+ffmpeg==1.4
+setuptools==80.9.0
+setuptools-scm==9.2.2
+wheel==0.45.1
+toml==0.10.2
+PyYAML==6.0.2
+# Native IsaacLab and cuRobo dependencies are included when compiling the lock.

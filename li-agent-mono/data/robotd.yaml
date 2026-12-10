@@ -1,0 +1,52 @@
+launches:
+  isaac_mix: &isaac
+    command:
+      - bash
+      - -c
+      - >-
+        exec pixi run --locked -e isaac61 python -m lia_sim
+        --robot-config data/robots/franka_lsharpa_rg20.isaac.yaml
+        --output "$LIA_LAUNCH_DIR"
+    cwd: ..
+    env: {OMNI_KIT_ACCEPT_EULA: "Y"}
+    startup_probe: [bash, -c, 'test -f "$LIA_LAUNCH_DIR/ready.json"']
+    startup_timeout_s: 300
+    shutdown_timeout_s: 30
+  isaac_sharpa:
+    <<: *isaac
+    command:
+      - bash
+      - -c
+      - >-
+        exec pixi run --locked -e isaac61 python -m lia_sim
+        --robot-config data/robots/franka_sharpa.isaac.yaml
+        --output "$LIA_LAUNCH_DIR"
+  isaac_wuji:
+    <<: *isaac
+    command:
+      - bash
+      - -c
+      - >-
+        exec pixi run --locked -e isaac61 python -m lia_sim
+        --robot-config data/robots/franka_wuji.isaac.yaml
+        --output "$LIA_LAUNCH_DIR"
+
+robots:
+  mock:
+    robot_type: lia_mock
+  isaac_fr3_mix:
+    config: robots/franka_lsharpa_rg20.isaac.yaml
+    scene_reset: true
+    launch: isaac_mix
+  isaac_fr3_sharpa:
+    config: robots/franka_sharpa.isaac.yaml
+    scene_reset: true
+    launch: isaac_sharpa
+  isaac_fr3_wuji:
+    config: robots/franka_wuji.isaac.yaml
+    scene_reset: true
+    launch: isaac_wuji
+  real_fr3_mix:
+    config: robots/franka_lsharpa_rg20.real.yaml
+  real_fr3_wuji:
+    config: robots/franka_wuji.real.yaml

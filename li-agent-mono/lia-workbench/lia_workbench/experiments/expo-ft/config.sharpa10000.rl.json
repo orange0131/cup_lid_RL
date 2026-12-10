@@ -1,0 +1,33 @@
+{
+  "mode": "train",
+  "execution_mode": "timed_trajectory",
+  "arm_backend": "streaming_impedance",
+  "teleop_backend": "streaming_impedance",
+  "robot_config": "data/robots/franka_single_sharpa.real.yaml",
+  "policy_uri": "ws://127.0.0.1:8000",
+  "inference_timeout_s": 35.0,
+  "policy": {
+    "checkpoint_ref": "/home/litchi/expo-ft/cup_franka_10000",
+    "config_name": "pi05_cup_sharpa_fullft_v2_30hz",
+    "asset_id": "pi05-norm-d42db25fce58ed497f239872d3b8cee7c2b648e432ba857bf21bc65b4595bf6a",
+    "horizon": 50,
+    "speed_scale": 1.0,
+    "refill_ratio": 0.8,
+    "min_infer_interval_s": 0.05,
+    "min_keep_steps": 8,
+    "handoff_blend_steps": 4,
+    "max_chunk_age_s": 1.5,
+    "starvation_timeout_s": 3.0,
+    "execute_steps": 8,
+    "lead_time_s": 0.05,
+    "prompt": "Use the left gripper to pick up the two lids one at a time and place each lid on its corresponding cup, starting with the larger lid, followed by the smaller lid.",
+    "control_hz": 30.0,
+    "max_runtime_s": 122.0
+  },
+  "robot_profile": "left_fr3_sharpa_position_v2",
+  "home_file": "lia-workbench/lia_workbench/experiments/expo-ft/recorded_left_sharpa_home.json",
+  "max_steps": 3600,
+  "local_rtc": true,
+  "episode_steps": 3600,
+  "assisted_episode_steps": 3600
+}
