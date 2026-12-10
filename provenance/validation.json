@@ -10,6 +10,5 @@
   "configuration_generation": "Paths with spaces, generated environment shell quoting, preserved 30 Hz and 3600-step contract verified",
   "secrets_scan": "no credential values or private keys found in candidate source",
   "limits": "Full ROS/GPU installation and robot motion have not been repeated for this snapshot; external SDK, weights and data are required",
-  "github_upload_status": "push blocked: no authorized SSH key and no HTTPS login on publishing computer",
   "expert_dataset_override_test": "passed against checkpoint metadata on 29; retained 29D / 30Hz / 3600 steps / 20 experts"
 }
