@@ -7,6 +7,11 @@ if [[ -f .local/remote.env ]]; then source .local/remote.env; fi
 case "$role" in
     setup) exec python3 -m dual.setup "$@" ;;
     bundle|upload|push-reviewed|fetch-policy) exec python3 -m dual.transfer "$role" ;;
+    batch-test)
+        export PYTHONPATH="$PWD/.local/expo-deps:$PWD/expo-ft:$PWD/expo-ft/expo_ft/agents/vla/openpi/src:$PWD/expo-ft/expo_ft/agents/vla/openpi/packages/openpi-client/src"
+        export JAX_PLATFORMS=cpu
+        exec .local/station/.venv/bin/python -m pytest -q tests/test_collection_batch.py \
+            expo-ft/tests/test_batch_collection.py expo-ft/tests/test_update_schedule.py ;;
     actor-deps) exec uv pip install --python .local/station/.venv/bin/python --target .local/expo-deps --no-deps tensorflow-probability==0.25.0 gast==0.7.0 ;;
     review)
         root="$PWD"

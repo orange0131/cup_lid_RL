@@ -15,6 +15,7 @@ bash scripts/dual.sh setup ../franka3-sharpa-pi05
 bash scripts/dual.sh check
 bash scripts/dual.sh test
 bash scripts/dual.sh actor-deps
+bash scripts/dual.sh batch-test
 bash scripts/dual.sh actor-test
 bash scripts/dual_glove.sh --show-args
 ```
@@ -49,6 +50,8 @@ bash scripts/dual_glove.sh
 EPISODE=".local/episodes/<本次执行目录>"
 bash scripts/dual.sh review "$EPISODE" success
 ```
+
+审核后终端显示本机累计保留的轮数和批次进度。丢弃和中止的回合不计数。前 9 个有效回合可以连续采集，凑齐 10 个后按下节同步一次。训练以服务器收到的未处理回合数为准。本机计数不代表上传或训练完成。双臂版采集端不等待远程更新，可以沿用当前策略采集下一批。
 
 ### 29 服务器四卡 EXPO-FT
 

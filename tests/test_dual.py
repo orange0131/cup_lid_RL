@@ -298,3 +298,12 @@ def test_worker_rollout(tmp_path):
     )
     assert result["completion"] == "pedal_b"
     assert calls.count("resume_policy") == 1 and calls[-1] == "stream_stop"
+
+
+def test_local_batch_progress(tmp_path):
+    from dual.replay import collection_progress
+
+    (tmp_path / "unfinished.npz").touch()
+    for i in range(21):
+        assert f"已凑齐 {i // 10} 批，下一批 {i % 10}/10 轮" in collection_progress(tmp_path)
+        (tmp_path / f"{i:064x}.npz").touch()

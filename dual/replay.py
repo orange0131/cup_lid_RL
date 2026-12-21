@@ -3,6 +3,8 @@
 import argparse
 import hashlib
 import json
+import re
+import sys
 from pathlib import Path
 import tempfile
 
@@ -162,9 +164,21 @@ def transitions(file):
         )
 
 
+def collection_progress(dest):
+    count = sum(
+        1
+        for p in dest.glob("*.npz")
+        if re.fullmatch("[0-9a-f]{64}", p.stem) and p.is_file() and not p.is_symlink()
+    )
+    batches, pending = divmod(count, 10)
+    return f"本机已保留 {count} 轮，已凑齐 {batches} 批，下一批 {pending}/10 轮。"
+
+
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("episode", type=Path)
     p.add_argument("decision", choices=["success", "failure", "spill", "discard"])
     args = p.parse_args()
-    print(review(args.episode, args.decision, LOCAL / "accepted") or "Discarded, no replay")
+    dest = LOCAL / "accepted"
+    print(review(args.episode, args.decision, dest) or "Discarded, no replay")
+    print(collection_progress(dest), file=sys.stderr)
