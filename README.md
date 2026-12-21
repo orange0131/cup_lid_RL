@@ -1,5 +1,9 @@
 # Cup lid RL
 
+**双臂盖盖子摇茶 Subtask 14999** 请使用[双臂部署说明](docs/deployment.md#dual)。本机 GPU 运行 π0.5，本机工位负责三路 RGB、双臂双手控制、双 GELLO、Manus、踏板和录制。训练机的四张 GPU 只跑 IQL，训练基于关节状态和阶段的动作修正器。π0.5 权重保持冻结。双臂入口在 `dual/` 和 `scripts/dual*.sh`，候选策略由操作员在回合间切换。
+
+## 上游单臂流程
+
 Franka 左臂 + Sharpa 左手的 EXPO-FT 部署、人工接管和分批强化学习。模型推理在机器人电脑，本仓库同时包含远端 learner 的训练代码和实际使用的 OpenPI 源码。
 
 | 目录 | 内容 |

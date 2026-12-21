@@ -1,0 +1,271 @@
+--- a/deploy/fr3_sharpa_control/plan.py
++++ b/deploy/fr3_sharpa_control/plan.py
+@@ -55,7 +55,8 @@
+     from .share0 import BUNDLE
+     if (BUNDLE / "BUNDLE_MANIFEST.json").is_file():
+         catalog.append({"label": "摇茶 SHARE-0", "arm_home": "", "checkpoints": [{"name": "A1 Post100K · native78", "path": str(BUNDLE)}]})
+-    return catalog
++    return [{**entry, "checkpoints": [dict(c, path=str(Path(c["path"]).resolve())) for c in entry["checkpoints"]]}
++            for entry in catalog if entry["label"] == "盖盖子摇茶 Subtask"]
+ 
+ 
+ def repository_info(path):
+@@ -246,6 +247,12 @@
+     arm_home: str = ""
+ 
+     def plan(self, *, cache=None, machine_root=None):
++        root = Path(__file__).resolve().parents[2]
++        tea = root / ".deployment/checkpoints/shaketea14999/step-14999"
++        if (Path(self.repository).resolve() != root or Path(self.checkpoint).resolve() != tea.resolve()
++                or self.mode != "train-rtc" or not self.record or self.camera_policy != "require_free"
++                or self.speed != "fast" or self.initialization != "home"):
++            raise ValueError("Dual RL requires local tea, Train RTC, Home, fast, recording and idle cameras")
+         if (Path(self.checkpoint).expanduser() / "BUNDLE_MANIFEST.json").is_file():
+             from .share0 import plan
+             return plan(self)
+@@ -335,7 +342,7 @@
+         task = next((entry for entry in task_catalog(machine)
+                      if any(item["path"] == model["checkpoint"] for item in entry["checkpoints"])), None)
+         if task and task["label"] in ("盖盖子摇茶 Subtask", "盖盖子摇茶 subtask_t+2"):
+-            port = 18769
++            port = 19769
+         if task and task["label"] == "接茶":
+             port = 18768  # The independent 摇茶 service uses 18767.
+         if memory and (not task or task["label"] != "捣柠檬 Memory58" or self.prompt != model["task_prompt"]):
+--- a/deploy/fr3_sharpa_control/controller.py
++++ b/deploy/fr3_sharpa_control/controller.py
+@@ -169,15 +169,7 @@
+                 plan["model"]["profile"], plan["port"], "share0" if plan["model"]["profile"] == "share0" else plan["settings"]["mode"])
+ 
+     def start_model(self, values):
+-        # Home, playback speed/steps and recording are execution settings. Model
+-        # warmup must work even when no robot or Home files are available.
+-        original_values = dict(values)
+-        mode = values.get("mode", "serial")
+-        values = {**values, "initialization": "home" if mode in ("share0-serial", "share0-rtc") else "current", "record": False, "hand_trace": False, "rounds": 0,
+-                  "speed": "fast" if mode in ("share0-serial", "share0-rtc", "rtc", "paper-rtc", "train-rtc", "train-paper-rtc") else "slow", "steps": 26 if mode.startswith("soft-") else 15}
+-        if mode in ("memory58", "memory58-rolling"):
+-            values["steps"] = 9
+-        return self.start(values, operation="model", persisted_values=original_values)
++        return self.start(values, operation="model", persisted_values=dict(values))
+ 
+     def _require_model(self, plan, env):
+         if not self.model_ready or self.model_key != self._model_identity(plan):
+--- a/deploy/fr3_sharpa_runtime/sdk_direct_motion_ros.py
++++ b/deploy/fr3_sharpa_runtime/sdk_direct_motion_ros.py
+@@ -61,6 +61,7 @@
+     session_id = f"openpi-sdk-direct-{uuid.uuid4().hex}"
+     sequence = 0
+     clipping_report = None
++    inputs = None
+     stream = None
+     first_after_home = False
+     stream_tick = None
+@@ -114,6 +115,14 @@
+             raise RuntimeError(
+                 "sdk_direct requires exclusive Sharpa SDK ownership; stop existing "
+                 "sharpa_driver before starting direct execution")
++        from dual.inputs import Inputs
++        from dual.handoff import Handoff
++        inputs = Inputs(node)
++        handoff = Handoff(inputs)
++        deadline = time.monotonic() + 5
++        while len(inputs.hands) < 2 and time.monotonic() < deadline:
++            rclpy.spin_once(node, timeout_sec=0.05)
++        inputs.ready()
+         connect_error = None
+         for attempt in range(3):
+             try:
+@@ -172,7 +181,7 @@
+                 now = time.monotonic()
+                 if now >= stream_tick:
+                     current = fresh_feedback()
+-                    command = stream.sample(now)
++                    command = handoff.choose(stream, now, stream_last_command, current.state)
+                     transition = target_chunk(command)
+                     transition[0] = stream_last_command
+                     # RTC follows model timing; hand speed is configured in the SDK.
+@@ -180,7 +189,7 @@
+                     executor.send(command[LEFT_SHARPA_SLICE], command[RIGHT_SHARPA_SLICE])
+                     command_stamp = publish_frame(command)
+                     stream_last_command = command.copy()
+-                    stream_event("frame", generation=stream.generation, phase=stream.phase(now),
++                    stream_event("frame", source=inputs.mode, epoch=handoff.epoch, prompt=prompt, generation=stream.generation, phase=stream.phase(now),
+                                  scheduling_lateness_ms=(now - stream_tick) * 1000,
+                                  target_ros_stamp_ns=command_stamp,
+                                  feedback_ros_stamps_ns=list(current.ros_stamps_ns),
+@@ -198,7 +207,7 @@
+             request = json.loads(line)
+             clipping_report = None
+             operation = request.get("operation")
+-            if stream is not None and operation not in {"stream_status", "stream_snapshot", "stream_install", "memory_install", "stream_stop", "close"}:
++            if stream is not None and operation not in {"resume_policy", "stream_status", "stream_snapshot", "stream_install", "memory_install", "stream_stop", "close"}:
+                 raise ValueError("Cannot mix serial motion operations with an active RTC stream")
+             if operation == "stream_start":
+                 from .rtc_stream import RTCTimeline, next_command_tick
+@@ -224,12 +233,20 @@
+                 path = Path(request["events_path"])
+                 path.parent.mkdir(parents=True, exist_ok=True)
+                 stream_log = path.open("x", encoding="utf-8")
++                inputs.ready()
++                prompt = request["prompt"]
+                 stream_event("start", generation=stream.generation, clipping=clipping_report)
+                 print(json.dumps({"status": "PASS", "operation": operation, **stream.status(now)}), file=protocol, flush=True)
+             elif operation == "stream_status":
+                 if stream is None:
+                     raise ValueError("No active RTC stream")
+-                print(json.dumps({"status": "PASS", **stream.status(time.monotonic())}), file=protocol, flush=True)
++                print(json.dumps({"status": "PASS", "owner": inputs.mode, "epoch": handoff.epoch,
++                                  **stream.status(time.monotonic())}), file=protocol, flush=True)
++            elif operation == "resume_policy":
++                handoff.resume(request["epoch"])
++                print(json.dumps({"status":"PASS"}), file=protocol, flush=True)
++            elif operation in ("stream_install", "stream_snapshot") and not handoff.accepts(request["epoch"]):
++                print(json.dumps({"status":"PASS", "discarded": True}), file=protocol, flush=True)
+             elif operation == "stream_snapshot":
+                 if stream is None:
+                     raise ValueError("No active RTC stream")
+@@ -254,6 +271,7 @@
+                 if stream is None:
+                     raise ValueError("No active RTC stream")
+                 actions, clipping_report = stream_actions(request)
++                prompt = request["prompt"]
+                 result = stream.install(actions, request["receipt"], time.monotonic())
+                 # Check position limits; RTC hand speed is configured in the SDK.
+                 transition = target_chunk(stream.sample(time.monotonic()))
+@@ -428,6 +446,11 @@
+                 shutdown_report = {"status": "FAIL", "error": str(error)}
+                 stderr(f"[sharpa-shutdown] ERROR 失能确认异常，双手状态未确认: {error}")
+             save_shutdown_report(shutdown_report)
++            if inputs is not None:
++                try:
++                    inputs.close()
++                except Exception as error:
++                    stderr(str(error))
+             try:
+                 if stream_log is not None:
+                     stream_log.close()
+--- a/deploy/fr3_sharpa_runtime/rtc_runtime.py
++++ b/deploy/fr3_sharpa_runtime/rtc_runtime.py
+@@ -75,7 +75,7 @@
+         )
+         worker.request(
+             {
+-                "operation": "stream_start",
++                "operation": "stream_start", "prompt": initial_observation["prompt"],
+                 "actions": actions.tolist(),
+                 "prediction_clip_rad": args.prediction_clip_rad,
+                 "execute_speed_scale": args.execute_speed_scale,
+@@ -83,10 +83,27 @@
+                 "events_path": str(directory / "control.jsonl"),
+             }
+         )
++        episode_start = clock()
+         accepted = 1
+         stage = "playing"
+         while True:
+             status = worker.request({"operation": "stream_status"})
++            owner = status["owner"]
++            if owner == "end" or clock() - episode_start >= 120:
++                worker.request({"operation": "stream_stop"})
++                return save(dict(status="COMPLETE", completion="pedal_b" if owner == "end" else "timeout_120s", checkpoint=metadata["checkpoint"]))
++            if owner != "policy":
++                if future is not None:
++                    future.cancel()
++                    if not future.done():
++                        sleep(.01)
++                        continue
++                    future = None
++                    record(event="discarded_after_takeover")
++                if owner == "resume":
++                    worker.request(dict(operation="resume_policy", epoch=status["epoch"]))
++                sleep(.01)
++                continue
+             if future is not None and future.done():
+                 (metadata, actions, _), receipt = future.result()
+                 # Retain the raw prediction even when the motion guard rejects it.
+@@ -94,12 +111,15 @@
+                 stage = "installing_prediction"
+                 installed = worker.request(
+                     {
+-                        "operation": "stream_install",
++                        "operation": "stream_install", "epoch": epoch, "prompt": observation["prompt"],
+                         "actions": actions.tolist(),
+                         "prediction_clip_rad": args.prediction_clip_rad,
+                         "receipt": receipt,
+                     }
+                 )
++                if installed.get("discarded"):
++                    future = None
++                    continue
+                 accepted += 1
+                 delays.append(installed["skipped"])
+                 record(event="accepted", actions=actions.tolist(), receipt=receipt, installation=installed)
+@@ -168,15 +188,19 @@
+                 age = time.monotonic_ns() - observation["_captured_monotonic_ns"]
+                 if not 0 <= age <= 200_000_000:
+                     raise ValueError("RTC request observation is stale; stopped")
+-                context = worker.request(
++                epoch = status["epoch"]
++                snapshot = worker.request(
+                     {
+-                        "operation": "stream_snapshot",
++                        "operation": "stream_snapshot", "epoch": epoch,
+                         "delay_steps": settings.initial_delay_steps if trained else max(delays),
+                         "hard_prefix": trained,
+                         "schedule": settings.prefix_attention_schedule,
+                         "weight": settings.max_guidance_weight,
+                     }
+-                )["context"]
++                )
++                if snapshot.get("discarded"):
++                    continue
++                context = snapshot["context"]
+                 record(
+                     event="request",
+                     prompt=observation.get("prompt"),
+--- a/deploy/fr3_sharpa_runtime/serve.py
++++ b/deploy/fr3_sharpa_runtime/serve.py
+@@ -143,7 +143,9 @@
+         args.report.write_text(json.dumps(metadata, indent=2) + "\n")
+     if args.smoke_only:
+         return
+-    timed_server_class(WebsocketPolicyServer)(TimedPolicy(policy), host="127.0.0.1", port=args.port, metadata=metadata).serve_forever()
++    from dual.editor import attach
++    actor = attach(TimedPolicy(policy), metadata)
++    timed_server_class(WebsocketPolicyServer)(actor, host="127.0.0.1", port=args.port, metadata=metadata).serve_forever()
+ 
+ 
+ if __name__ == "__main__":
+--- a/deploy/fr3_sharpa_runtime/config.py
++++ b/deploy/fr3_sharpa_runtime/config.py
+@@ -137,6 +137,9 @@
+ 
+ 
+ def validate_policy_metadata(metadata):
++    import dual.editor
++    dual.editor.verify(metadata)
++
+     expected = {"config_name": CONFIG_NAME, "checkpoint": str(require_checkpoint()),
+                 "norm_stats": str(NORM_STATS), "action_dim": ACTION_DIM,
+                 "action_horizon": ACTION_HORIZON, "action_hz": ACTION_HZ,
+--- a/deploy/fr3_sharpa_control/ui.py
++++ b/deploy/fr3_sharpa_control/ui.py
+@@ -14,7 +14,7 @@
+ from deploy.fr3_sharpa_runtime.config import CAMERA_MAPPING
+ 
+ HTML = """<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+-<title>Sharpa 部署控制台</title><style>
++<title>双臂在线 RL · 本机推理</title><style>
+ *{box-sizing:border-box}body{margin:0;background:#eff3f6;color:#15293e;font:14px/1.55 system-ui,sans-serif}
+ header{background:white;color:#123a56;border-bottom:1px solid #dae3e9;padding:6px 24px;display:flex;justify-content:space-between;align-items:center;gap:16px}
+ .brand{flex:1;min-width:0}.brand-logo{display:block;width:260px;max-width:100%;height:72px;background:#123a56;-webkit-mask:url('/assets/liqing-logo.png') center/contain no-repeat;mask:url('/assets/liqing-logo.png') center/contain no-repeat}
+@@ -31,7 +31,7 @@
+ @media(max-width:1100px){.dashboard-row{grid-template-columns:1fr}.logs pre{height:220px}.camera-placeholder{height:240px}header{padding:6px 18px}main{padding:14px}}
+ @media(max-width:520px){.brand-logo{height:60px;width:220px}.card{padding:14px}.row{flex-wrap:wrap}.row>*{flex-basis:42%}}
+ </style><header><div class="brand"><span class="brand-logo" role="img" aria-label="厘清智能"></span></div><span id="phase" class="badge">空闲</span></header>
+-<main><section class="dashboard-row configuration" aria-label="部署配置与控制"><article class="card" id="weights-card"><h2>1 · 权重与代码</h2>
++<main><div class="notice">在线 RL · 本机推理 · 仅在策略运行中接管。踏板 A 接管／保持，B 结束回合，C 恢复策略。最长 120 秒。</div><section class="dashboard-row configuration" aria-label="部署配置与控制"><article class="card" id="weights-card"><h2>1 · 权重与代码</h2>
+ <label>部署仓库目录</label><div class="path"><input id="repository"><button onclick="browse('repository')">选择目录</button></div>
+ <div class="muted" id="repoInfo">Main 与 Soft 可各用一个部署目录；不会在运行中切换 Git 分支。</div>
+ <label for="task">任务</label><select id="task" disabled></select>

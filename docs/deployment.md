@@ -1,5 +1,101 @@
 # 新电脑部署
 
+<a id="dual"></a>
+
+## 双臂盖盖子摇茶 Subtask 14999
+
+本节只适用于双臂工位。后面的单臂 EXPO-FT 配置和启动命令不适用于此工位。控制、推理、硬件输入和原始记录均在本机，执行不依赖训练服务器。训练端使用四卡 DDP，只有显式同步会传输数据。
+
+### 本机构建与检查
+
+从新仓库根目录执行。需要本机已有的部署项目和运行环境、Python 3.11 以上、Git 和 rsync。初次构建或原部署更新后，在独立 UI 和执行进程都停止时运行 setup。它复制当前部署代码到忽略提交的 `.local/station`，仅在副本应用补丁，链接本机环境、标定相关配置与权重，并复制 Home 文件。若补丁或模型身份校验失败，先检查源版本。
+
+```bash
+bash scripts/dual.sh setup ../franka3-sharpa-pi05
+bash scripts/dual.sh check
+bash scripts/dual.sh test
+GLOO_SOCKET_IFNAME=lo PYTHONPATH=. .local/station/.venv/bin/python tests/ddp_smoke.py
+bash scripts/dual_glove.sh --show-args
+```
+
+检查项包括 30 Hz、50×58 动作、三阶段提示、cam0 头部、cam1 左腕、cam2 右腕以及本机 GELLO 配置。四进程测试使用 CPU 和 Gloo。上述检查不覆盖实机接管或 NCCL。
+
+```bash
+DUAL_LOCAL_GPU=0 bash scripts/dual.sh ui
+```
+
+打开 [独立 UI](http://127.0.0.1:8876/)，确认 Subtask 14999、Train RTC、Home、fast、录制开启、相机空闲，点击启动模型。服务只在本机 19769 端口推理。空闲时从另一终端运行以下命令，以模拟观测验证已加载的模型及 RTC 前缀。执行期间不要运行探测。
+
+```bash
+bash scripts/dual.sh probe
+```
+
+### 接管与审核
+
+在现场单独核对踏板 A、B、C 的实际事件，结束诊断后再启动手套输入。优先使用 PCsensor 的 by-id 节点；无读取权限时使用本机 X11 会话中设备节点匹配的 PCsensor 键盘。手套脚本仅启动 Manus 和 V4 映射。原部署、遥操控制器及其他驱动不可同时写入机械臂或手。首次执行前需现场验收双侧映射、跟踪方向、踏板切换及停止行为。
+
+```bash
+bash scripts/dual.sh pedal
+# Ctrl+C 退出踏板诊断
+bash scripts/dual_glove.sh
+```
+
+在 UI 启动执行会驱动硬件。Home 和初始过渡结束、RTC 开始后才处理踏板。A 进入人工控制，再按 A 保持当前目标，再按可继续人工控制。C 从人工或保持状态回到策略，过期推理结果会丢弃。B 正常结束，RTC 运行满 120 秒也会结束。踏板不承担急停功能。UI 取消或异常中断的回合不进入训练。
+
+从 UI 找到本次执行的输出目录，设置 `EPISODE`。确认录制完成并且失能报告通过，按现场结果选择一次。可选 `success`、`failure`、`spill` 分别给出 +1、0、−1，`discard` 跳过且不删除原记录。已审核文件不能通过再次审核覆盖或撤回。
+
+```bash
+EPISODE=".local/episodes/<本次执行目录>"
+bash scripts/dual.sh review "$EPISODE" success
+```
+
+### 服务器四卡训练
+
+先确认 SSH 别名、独立空目录、GPU 编号和驱动兼容性。下文占位符需替换。机器地址及凭据不写入仓库。本机运行以下命令生成清单，传送训练代码与基座权重副本并核对 SHA-256。当前训练只读取回合和基座身份，权重副本供复现使用。
+
+```bash
+export RL_HOST='<SSH 别名>' RL_DIR='/<工作区>/<独立目录>'
+bash scripts/dual.sh bundle
+bash scripts/dual.sh upload
+```
+
+在服务器上进入同一目录。首次安装使用 uv、Python 3.11、PyTorch 2.7.1 CUDA 12.8 版本，按服务器实际可用卡号替换示例。后续只需重启 learner。
+
+```bash
+cd '/<工作区>/<独立目录>'
+bash scripts/dual_server.sh setup
+RL_GPUS=0,1,2,3 bash scripts/dual_server.sh learner
+```
+
+获准传输回合后，在本机沿用上面的环境变量，显式同步全部已审核 NPZ。传送内容包括关节实测、任务阶段、下发目标、时间、控制来源、策略版本与回报。原始视频、ROS 包和硬件配置留在本机。
+
+```bash
+bash scripts/dual.sh push-reviewed
+```
+
+每 10 个新回合触发 20 次更新，每次含 20 步 Q/V 和 1 步策略更新。训练使用自主和人工控制帧，过滤保持、恢复和结束帧。回放最多取最近 100 个已消费回合的末 10 万步。每批写入 `work/latest.pt`，每 20 回合另存检查点。恢复依赖原有的 `work/accepted` 文件及校验值。双臂版使用关节和阶段训练 IQL 修正器，不更新视觉、π0.5 或 LoRA。
+
+### 候选策略切换和回滚
+
+训练日志打印候选文件与摘要。先在本机下载和校验，确认回合已结束、设备已失能，停止独立模型和 UI 后再重启。候选修正只作用于 RTC 未承诺的后续动作，分 5 帧渐入，每个关节相对基座的修正幅度上限为 0.002 rad。需复核候选策略后再用于实机。
+
+```bash
+export RL_EDITOR=editor-10.npz RL_SHA256='<日志中的 64 位 SHA-256>'
+bash scripts/dual.sh fetch-editor
+DUAL_POLICY="$RL_SHA256" DUAL_EDITOR="$PWD/.local/editors/$RL_SHA256.npz" bash scripts/dual.sh ui
+# 点击启动模型，在另一个同样设置了 RL_SHA256 的终端验证
+DUAL_POLICY="$RL_SHA256" bash scripts/dual.sh probe
+```
+
+回滚时同样停止独立模型与 UI，按以下方式重启，再点击启动模型。
+
+```bash
+unset DUAL_EDITOR DUAL_POLICY
+bash scripts/dual.sh ui
+```
+
+## 上游单臂部署
+
 ## 运行关系与前提
 
 机器人电脑运行 Franka/Sharpa/相机驱动、手套输入、本地 GPU actor 和接管客户端；训练服务器运行 learner。机器人实时观测、推理和轨迹接续在本机，完整回合上传、训练和策略同步经 SSH 隧道完成。
