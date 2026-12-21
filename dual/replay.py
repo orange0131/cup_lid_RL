@@ -81,6 +81,12 @@ def review(path, outcome, dest):
     with (trace / "control.jsonl").open() as f:
         data = frames(map(json.loads, f))
     validate(data)
+    from .images import pack
+
+    assisted = np.isin(data["source"], [1, 2, 3]).any()
+    data.update(pack(path, data["stamp"]))
+    if np.count_nonzero(data["source"][data["rgb_indices"]] <= 1) <= 8:
+        raise ValueError("Insufficient aligned transitions")
     episode = hashlib.sha256((IDENTITY + trace.name).encode()).hexdigest()
     dest.mkdir(parents=True, exist_ok=True)
     file = dest / (episode + ".npz")
@@ -88,6 +94,7 @@ def review(path, outcome, dest):
         np.savez_compressed(
             tmp,
             **data,
+            assisted=assisted,
             reward=dict(success=1.0, failure=0.0, spill=-1.0)[outcome],
             identity=IDENTITY,
             policy=meta["dual_policy"],
@@ -96,6 +103,63 @@ def review(path, outcome, dest):
         tmp.flush()
         file.hardlink_to(tmp.name)
     return file
+
+
+def transitions(file):
+    import cv2
+    from .model import FIELDS
+
+    with np.load(file, allow_pickle=False) as archive:
+        d = dict(archive)
+    validate(d)
+    ids = d["rgb_indices"]
+    stamps = d["stamp"]
+    offsets = d["offsets"]
+    assisted = bool(np.isin(d["source"], [1, 2, 3]).any())
+    if not (
+        d["identity"].item() == IDENTITY
+        and d["episode"].item() == file.stem
+        and d["reward"].item() in (-1, 0, 1)
+        and assisted == bool(d["assisted"])
+        and len(ids) > 8
+        and np.array_equal(ids, np.arange(ids[0], len(stamps)))
+        and ids[0] >= 0
+        and d["rgb_ns"].shape == (len(ids), 3)
+        and offsets.shape == (3 * len(ids) + 1,)
+        and offsets[0] == 0
+        and offsets[-1] == len(d["jpeg"])
+        and (np.diff(offsets) > 0).all()
+    ):
+        raise ValueError("Invalid reviewed EXPO replay")
+    ages = stamps[ids, None] - d["rgb_ns"]
+    if ages.min() < 0 or ages.max() > 200_000_000:
+        raise ValueError("Invalid RGB time alignment")
+    valid = np.flatnonzero(d["source"][ids] <= 1)
+    if len(valid) <= 8:
+        raise ValueError("Short replay")
+    success = d["reward"].item() == 1
+    for row in valid:
+        i = ids[row]
+        obs = {"observation/state": d["x"][i, :58], "prompt": PROMPTS[d["x"][i, 58:].argmax()]}
+        for j, key in enumerate(FIELDS):
+            lo, hi = offsets[row * 3 + j : row * 3 + j + 2]
+            bgr = cv2.imdecode(d["jpeg"][lo:hi], cv2.IMREAD_COLOR)
+            if bgr is None or bgr.shape != (224, 224, 3):
+                raise ValueError("Invalid camera frame")
+            obs[key] = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
+        done = row == valid[-1]
+        yield dict(
+            observations=obs,
+            actions=d["u"][i],
+            rewards=float(d["reward"]) if done else 0.0,
+            masks=float(not done),
+            dones=done,
+            is_hil=bool(d["source"][i] == 1),
+            is_success=success,
+            episode_success=success,
+            episode_human_assisted=assisted,
+            vla_eligible=success and not assisted,
+        )
 
 
 if __name__ == "__main__":

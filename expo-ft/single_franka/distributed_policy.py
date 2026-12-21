@@ -126,13 +126,20 @@ def select_candidates(
 class DistributedPolicy:
     rtc_guidance_enabled = True
 
-    def __init__(self, checkpoint, observation, *, beta=5, seed=42, sharpa=False):
+    def __init__(self, checkpoint, observation, *, beta=5, seed=42, sharpa=False, dual=False):
         self.checkpoint, self.observation, self.beta = checkpoint, observation, beta
         if not np.isfinite(beta) or beta <= 0:
             raise ValueError("positive RTC beta required")
         self.clean_prefix, self.action_dim = sharpa, 29 if sharpa else 7
         self.latest_observation = None
-        if sharpa:
+        if dual:
+            from dual.model import get_config as dual_config
+            from single_franka.checkpoint_runtime.pi0_config import Pi0Config
+
+            self.clean_prefix, self.action_dim = True, 58
+            config = dual_config(assets_dir=str(checkpoint / "assets"))
+            model_config = Pi0Config(**dataclasses.asdict(config.model))
+        elif sharpa:
             from single_franka.sharpa_rl import get_config as sharpa_config
             from single_franka.checkpoint_runtime.pi0_config import Pi0Config
 
@@ -147,6 +154,7 @@ class DistributedPolicy:
                 lora_finetune=True,
             )
             model_config = GuidedConfig(**dataclasses.asdict(config.model))
+        self.model_dim = model_config.action_dim
         abstract = nnx.eval_shape(model_config.create, jax.random.key(0))
         self.graphdef, self.template = nnx.split(abstract)
         self.trainable = dict(
@@ -251,7 +259,7 @@ class DistributedPolicy:
                 warmup=True,
             )
             state = self.observation["observation/state"]
-            if self.clean_prefix:
+            if self.clean_prefix and self.action_dim == 29:
                 state = state[list(range(7)) + list(range(14, 36))]
             reference = np.tile(state, (50, 1))
             context = dict(
@@ -290,7 +298,7 @@ class DistributedPolicy:
         if self.params is None or rtc_context.get("protocol") != 1:
             raise RuntimeError("complete policy and RTC context required")
         raw = dict(observation)
-        weights = np.zeros((50, 32), np.float32)
+        weights = np.zeros((50, self.model_dim), np.float32)
         info = dict(
             protocol=1,
             algorithm="trained_clean_prefix"
@@ -327,7 +335,7 @@ class DistributedPolicy:
                 temporal_weights=mask,
             )
         inputs = self.input_transform(raw)
-        target = jnp.asarray(inputs.pop("actions", np.zeros((50, 32), np.float32)))[
+        target = jnp.asarray(inputs.pop("actions", np.zeros((50, self.model_dim), np.float32)))[
             None
         ]
         inputs = jax.tree.map(lambda x: jnp.asarray(x)[None], inputs)
@@ -389,7 +397,7 @@ class DistributedPolicy:
         action, qs, index = self.select(
             {key: self.params[key] for key in ("encoder", "editor", "critic")},
             images,
-            inputs["state"][:, :32],
+            inputs["state"][:, :self.model_dim],
             candidates,
             qkey,
             edit_start=length,

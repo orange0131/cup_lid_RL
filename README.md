@@ -1,6 +1,6 @@
 # Cup lid RL
 
-**双臂盖盖子摇茶 Subtask 14999** 请使用[双臂部署说明](docs/deployment.md#dual)。本机 GPU 运行 π0.5，本机工位负责三路 RGB、双臂双手控制、双 GELLO、Manus、踏板和录制。训练机的四张 GPU 只跑 IQL，训练基于关节状态和阶段的动作修正器。π0.5 权重保持冻结。双臂入口在 `dual/` 和 `scripts/dual*.sh`，候选策略由操作员在回合间切换。
+**双臂盖盖子摇茶 Subtask 14999** 请使用[双臂部署说明](docs/deployment.md#dual)。本机 GPU 运行 π0.5，本机工位负责三路 RGB、双臂双手控制、双 GELLO、Manus、踏板和录制。29 服务器的 0–3 号 GPU 运行原仓库 EXPO-FT 的 EXPOLearner，按原配方联合更新 π0.5 VLA、两组 LoRA、critic 和编辑器。双臂入口在 `dual/` 和 `scripts/dual*.sh`，候选策略由操作员在回合间切换。
 
 ## 上游单臂流程
 

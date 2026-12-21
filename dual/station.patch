@@ -226,7 +226,18 @@
                      prompt=observation.get("prompt"),
 --- a/deploy/fr3_sharpa_runtime/serve.py
 +++ b/deploy/fr3_sharpa_runtime/serve.py
-@@ -143,7 +143,9 @@
+@@ -64,6 +64,10 @@
+             args.report.parent.mkdir(parents=True, exist_ok=True)
+             args.report.write_text(json.dumps(metadata, indent=2) + "\n")
+         return
++    import os
++    if os.environ.get("DUAL_POLICY", "base") != "base":
++        from dual.editor import launch
++        return launch(args, metadata, Path(__file__).resolve().parents[2])
+     from openpi.policies import policy_config
+     from openpi.serving.websocket_policy_server import WebsocketPolicyServer
+     from openpi.shared import normalize
+@@ -143,7 +147,9 @@
          args.report.write_text(json.dumps(metadata, indent=2) + "\n")
      if args.smoke_only:
          return

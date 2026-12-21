@@ -4,7 +4,7 @@
 
 ## 双臂盖盖子摇茶 Subtask 14999
 
-本节只适用于双臂工位。后面的单臂 EXPO-FT 配置和启动命令不适用于此工位。控制、推理、硬件输入和原始记录均在本机，执行不依赖训练服务器。训练端使用四卡 DDP，只有显式同步会传输数据。
+本节只适用于双臂工位。后面的单臂 EXPO-FT 配置和启动命令不适用于此工位。控制、推理、硬件输入和原始记录均在本机，执行不依赖训练服务器。29 训练端使用 JAX 四卡 FSDP，只有显式同步会传输数据。
 
 ### 本机构建与检查
 
@@ -14,17 +14,18 @@
 bash scripts/dual.sh setup ../franka3-sharpa-pi05
 bash scripts/dual.sh check
 bash scripts/dual.sh test
-GLOO_SOCKET_IFNAME=lo PYTHONPATH=. .local/station/.venv/bin/python tests/ddp_smoke.py
+bash scripts/dual.sh actor-deps
+bash scripts/dual.sh actor-test
 bash scripts/dual_glove.sh --show-args
 ```
 
-检查项包括 30 Hz、50×58 动作、三阶段提示、cam0 头部、cam1 左腕、cam2 右腕以及本机 GELLO 配置。四进程测试使用 CPU 和 Gloo。上述检查不覆盖实机接管或 NCCL。
+检查项包括 30 Hz、50×58 动作、三阶段提示、cam0 头部、cam1 左腕、cam2 右腕以及本机 GELLO 配置。actor-test 使用本机真实基座、零 LoRA 和临时初始化的网络测试候选策略加载和 RTC，需预留显存。不会启动硬件或发布测试策略。
 
 ```bash
 DUAL_LOCAL_GPU=0 bash scripts/dual.sh ui
 ```
 
-打开 [独立 UI](http://127.0.0.1:8876/)，确认 Subtask 14999、Train RTC、Home、fast、录制开启、相机空闲，点击启动模型。服务只在本机 19769 端口推理。空闲时从另一终端运行以下命令，以模拟观测验证已加载的模型及 RTC 前缀。执行期间不要运行探测。
+打开 [独立 UI](http://127.0.0.1:8876/)，确认 Subtask 14999、Train RTC、每轮 8 步、Home、fast、录制开启、相机空闲，点击启动模型。服务只在本机 19769 端口推理。空闲时从另一终端运行以下命令，以模拟观测验证已加载的模型及 RTC 前缀。执行期间不要运行探测。
 
 ```bash
 bash scripts/dual.sh probe
@@ -49,40 +50,49 @@ EPISODE=".local/episodes/<本次执行目录>"
 bash scripts/dual.sh review "$EPISODE" success
 ```
 
-### 服务器四卡训练
+### 29 服务器四卡 EXPO-FT
 
-先确认 SSH 别名、独立空目录、GPU 编号和驱动兼容性。下文占位符需替换。机器地址及凭据不写入仓库。本机运行以下命令生成清单，传送训练代码与基座权重副本并核对 SHA-256。当前训练只读取回合和基座身份，权重副本供复现使用。
+本机脚本读取忽略提交的 `.local/remote.env`，其中 RL_HOST 是 SSH 别名 29，RL_DIR 是专用工作目录。首次部署时另需 `.local/server.env`，包含训练机上的 EXPO_PYTHON、EXPO_SITE 和 EXPO_EXPERT_ROOT，分别指向已有的 Python 3.11、包含 PyTorch 和 CUDA 库的 site-packages、双臂示范集 shaketea-subtask 目录。训练机需要 uv 和 CUDA 12.8。已部署的环境无需重复初始化。
 
 ```bash
-export RL_HOST='<SSH 别名>' RL_DIR='/<工作区>/<独立目录>'
+# 本机初次同步，校验本机和远端的基座副本
 bash scripts/dual.sh bundle
 bash scripts/dual.sh upload
+source .local/remote.env
+ssh 29 "cd $RL_DIR && bash scripts/dual_server.sh setup"
+ssh 29 "cd $RL_DIR && bash scripts/dual_server.sh inspect"
+ssh 29 "cd $RL_DIR && bash scripts/dual_server.sh smoke"
 ```
 
-在服务器上进入同一目录。首次安装使用 uv、Python 3.11、PyTorch 2.7.1 CUDA 12.8 版本，按服务器实际可用卡号替换示例。后续只需重启 learner。
+训练只使用 0、1、2、3 号卡。inspect 根据 14999 训练记录中的向量映射校验 A/B 两组示范的 116 维原始状态、58 维目标、三路 RGB 和阶段，按原始采集时间及记录 ID 取最新 20 条。现场已确认 A/B 均为成功示范，当前 20 条的 ID 已固定在 `work/confirmed-experts.json`。首次建库时可用以下命令固定，续训期间不要替换。smoke 仅用隔离样本测试更新和临时导出，正式回放和候选策略不会混入测试数据。
 
 ```bash
-cd '/<工作区>/<独立目录>'
-bash scripts/dual_server.sh setup
-RL_GPUS=0,1,2,3 bash scripts/dual_server.sh learner
+source .local/remote.env
+ssh 29 "cd $RL_DIR && cp -n work/candidate-experts.json work/confirmed-experts.json"
+# 日志中 Ready 表示专家池准备完成，已有服务时无需重复启动
+ssh 29 "cd $RL_DIR && tail -n 10 work/learner.log"
+# 仅在需要重新启动时运行，前台日志也写入同一文件
+ssh 29 "cd $RL_DIR && bash scripts/dual_server.sh learner 2>&1 | tee -a work/learner.log"
 ```
 
-获准传输回合后，在本机沿用上面的环境变量，显式同步全部已审核 NPZ。传送内容包括关节实测、任务阶段、下发目标、时间、控制来源、策略版本与回报。原始视频、ROS 包和硬件配置留在本机。
+训练使用上游 `EXPOLearner`、`PiReplayBuffer`、`BatchProcessor` 和 `EpisodeUpdateSchedule`，由双臂适配层读取审核回合。基座的状态和动作归一化、双臂相对初始测量位置的增量、双手绝对角度以及 0–10 步训练前缀来自 14999。VLA 使用原仓库的冻结规则，更新视觉及动作投影等可训练层和 PaliGemma、动作专家的 LoRA，保留大语言模型中被冻结的基座参数。
+
+与上游长期打开的 RPC 连接不同，本机和训练机通过显式同步交换回合与候选权重。review 按本机 ROS 时间将三路最近且不晚于指令的 RGB 对齐到 30 Hz 控制记录，超过 200 毫秒的观测会被拒绝。NPZ 包含 224×224 JPEG、关节实测、任务阶段、下发目标、时间、控制来源、策略版本与回报。原始视频、ROS 包和硬件配置留在本机。以下命令会传送所有审核保留的 NPZ，包含现场图像，确认可传输后使用。
 
 ```bash
 bash scripts/dual.sh push-reviewed
 ```
 
-每 10 个新回合触发 20 次更新，每次含 20 步 Q/V 和 1 步策略更新。训练使用自主和人工控制帧，过滤保持、恢复和结束帧。回放最多取最近 100 个已消费回合的末 10 万步。每批写入 `work/latest.pt`，每 20 回合另存检查点。恢复依赖原有的 `work/accepted` 文件及校验值。双臂版使用关节和阶段训练 IQL 修正器，不更新视觉、π0.5 或 LoRA。
+启动后先解码专家示范，首批 10 个审核回合到齐后才加载四卡模型。随后每收到 10 个新回合触发 20 次 learner 更新。每次执行 20 次 critic 更新、1 次编辑器及温度更新。VLA 每批使用 16 个专家窗口和 48 个在线自主成功窗口，缺少符合条件的在线样本时跳过该次 VLA 和 LoRA 更新。人工接管回合用于 critic 和编辑器，全回合排除出自主成功监督。保持、等待恢复和结束帧不作为动作标签。专家示范不进入 RL 回放。最近 10 万步用于回放，每批保存恢复点，每 20 个回合保留长期检查点。恢复依赖原有的 `work/accepted`、专家清单与检查点。
 
 ### 候选策略切换和回滚
 
-训练日志打印候选文件与摘要。先在本机下载和校验，确认回合已结束、设备已失能，停止独立模型和 UI 后再重启。候选修正只作用于 RTC 未承诺的后续动作，分 5 帧渐入，每个关节相对基座的修正幅度上限为 0.002 rad。需复核候选策略后再用于实机。
+训练日志的 Published 行给出文件名、SHA-256 和 VLA 步数。快照含 VLA 可训练参数、LoRA、视觉编码器、编辑器和目标 critic。本机仍从本机 14999 加载冻结参数，使用 8 个原始候选和 8 个编辑候选，保留已承诺的 RTC 前缀。不会自动切换权重。确认当前回合结束、设备已失能，停止独立模型和 UI 后切换版本。先做模拟观测验证，现场验收后再执行。
 
 ```bash
-export RL_EDITOR=editor-10.npz RL_SHA256='<日志中的 64 位 SHA-256>'
-bash scripts/dual.sh fetch-editor
-DUAL_POLICY="$RL_SHA256" DUAL_EDITOR="$PWD/.local/editors/$RL_SHA256.npz" bash scripts/dual.sh ui
+export RL_POLICY=expo-10.safetensors RL_SHA256='<日志中的 64 位 SHA-256>'
+bash scripts/dual.sh fetch-policy
+DUAL_POLICY="$RL_SHA256" DUAL_WEIGHTS="$PWD/.local/policies/$RL_SHA256.safetensors" bash scripts/dual.sh ui
 # 点击启动模型，在另一个同样设置了 RL_SHA256 的终端验证
 DUAL_POLICY="$RL_SHA256" bash scripts/dual.sh probe
 ```
@@ -90,7 +100,7 @@ DUAL_POLICY="$RL_SHA256" bash scripts/dual.sh probe
 回滚时同样停止独立模型与 UI，按以下方式重启，再点击启动模型。
 
 ```bash
-unset DUAL_EDITOR DUAL_POLICY
+unset DUAL_WEIGHTS DUAL_POLICY
 bash scripts/dual.sh ui
 ```
 

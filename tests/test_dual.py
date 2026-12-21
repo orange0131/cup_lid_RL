@@ -5,14 +5,13 @@ import threading
 from types import SimpleNamespace
 import numpy as np
 import pytest
-import torch
 
 from dual.inputs import transition
 from dual.handoff import Handoff
-from dual.learner import Learner, schedule, transitions
-from dual.editor import attach, correct
+from dual.replay import transitions
+from dual.editor import Actor
 from dual.replay import PROMPTS, review
-from dual.setup import IDENTITY, sha
+from dual.setup import IDENTITY
 from deploy.fr3_sharpa_runtime import config
 from deploy.fr3_sharpa_runtime.model_loader import checkpoint_contract
 from deploy.fr3_sharpa_runtime.rtc_stream import RTCTimeline
@@ -77,7 +76,7 @@ def test_takeover_and_resume():
     assert transition("human", "B") == transition("end", "C") == "end"
 
 
-def episode(path):
+def episode(path, assisted=True):
     path.mkdir()
     trace = path / "logs/rtc-123"
     trace.mkdir(parents=True)
@@ -91,7 +90,10 @@ def episode(path):
     write("logs/shutdown-test.json", status="PASS")
     write("logs/rtc-123/run.json", status="COMPLETE", completion="pedal_b")
     with (trace / "control.jsonl").open("w") as f:
-        for i, source in enumerate(["policy", "human", "hold", "resume", "policy", "end"]):
+        sources = ["policy"] * 55 + ["end"]
+        if assisted:
+            sources[3:6] = ["human", "hold", "resume"]
+        for i, source in enumerate(sources):
             print(
                 json.dumps(
                     dict(
@@ -107,10 +109,23 @@ def episode(path):
             )
 
 
-def test_replay_and_learning(tmp_path, monkeypatch):
-    torch.set_num_threads(1)
+@pytest.mark.parametrize("assisted", [False, True])
+def test_review_rgb(tmp_path, monkeypatch, assisted):
+    from dual import images
+    import cv2
+
     path, dest = tmp_path / "episode", tmp_path / "accepted"
-    episode(path)
+    episode(path, assisted)
+    frames = [
+        cv2.imencode(".jpg", np.full((224, 224, 3), v, np.uint8))[1].tobytes() for v in (30, 60, 90)
+    ]
+
+    def events(path):
+        for i in range(56):
+            for cam, frame in enumerate(frames):
+                yield 1 + i * 33333333, cam, frame
+
+    monkeypatch.setattr(images, "events", events)
     assert review(path, "discard", dest) is None and not dest.exists()
     file = review(path, "success", dest)
     with pytest.raises(FileExistsError):
@@ -118,32 +133,56 @@ def test_replay_and_learning(tmp_path, monkeypatch):
     (path / "logs/shutdown-test.json").write_text('{"status":"PENDING"}')
     with pytest.raises(ValueError):
         review(path, "success", dest)
-    data = torch.from_numpy(transitions(file))
-    assert data.shape == (3, 182) and data[-1, -1] == 0 and data[-1, -2] == 1
-    assert np.load(file)["source"].tolist() == [0, 1, 2, 3, 0, 4]
-    budget = schedule()
-    for i in range(10):
-        budget.add_episode(3, ready=True)
-        assert budget.runnable() == (i == 9)
-    learner = Learner(torch.device("cpu"))
-    old = learner.models[2][0].weight.clone()
-    while budget.runnable():
-        budget.begin()
-        assert np.isfinite(learner.step(data)).all()
-        budget.finish()
-    assert budget.completed == 20 and not old.equal(learner.models[2][0].weight)
-    learner.save(tmp_path, budget, {file.name: sha(file)})
-    restored = schedule()
-    learner.restore(tmp_path / "latest.pt", restored)
-    assert budget.snapshot() == restored.snapshot()
-    candidate = tmp_path / "editor-1.npz"
-    monkeypatch.setenv("DUAL_POLICY", sha(candidate))
-    monkeypatch.setenv("DUAL_EDITOR", str(candidate))
-    editor = attach(None, metadata())
-    base = np.ones((50, 58), np.float32)
-    edited = correct(base, np.zeros(58), PROMPTS[0], 10, editor.weights)
-    assert np.array_equal(edited[:10], base[:10])
-    assert 0.0019 < abs(edited - base).max() < 0.00201
+    batch = list(transitions(file))
+    assert len(batch) == (53 if assisted else 55)
+    assert batch[-1]["rewards"] == 1 and batch[-1]["dones"]
+    assert any(step["is_hil"] for step in batch) == assisted
+    assert all(step["vla_eligible"] == (not assisted) for step in batch)
+    assert batch[0]["observations"]["observation/right_wrist_image"][0, 0, 0] == 90
+
+
+def test_stale_rgb():
+    from dual.images import align
+
+    with pytest.raises(ValueError):
+        list(align([1, 200000002], [(1, i, b"rgb") for i in range(3)]))
+
+
+def test_expo_rtc_adapter():
+    from openpi_client import rtc
+
+    actions = np.ones((50, 58), np.float32)
+    stream = RTCTimeline(actions, 0, 1)
+    ctx = stream.snapshot(0.31, delay_steps=10, schedule="exp", weight=5.0, hard_prefix=True)
+    assert len(ctx["previous_actions"]) < 50
+
+    def policy(obs, rtc_context):
+        assert rtc_context["delay_steps"] == 10
+        assert rtc_context["reference_actions"].shape == (50, 58)
+        return actions.copy()
+
+    result = Actor(policy).infer({}, ctx)
+    rtc.validate_receipt(result["rtc"], ctx)
+    with pytest.raises(AssertionError):
+        Actor(lambda *a, **kw: actions + 1).infer({}, ctx)
+
+
+def test_dual_inputs():
+    from dual.model import Inputs, DELTA, FIELDS, CAMERAS, contract
+
+    contract(config.CHECKPOINT)
+    data = {
+        "observation/state": np.arange(58),
+        "prompt": PROMPTS[1],
+        "actions": np.ones((50, 58)),
+        **{k: np.full((3, 4, 3), i, np.uint8) for i, k in enumerate(FIELDS)},
+    }
+    result = Inputs()(data)
+    assert np.flatnonzero(DELTA).tolist() == list(range(7)) + list(range(29, 36))
+    assert all(result["image_mask"].values())
+    assert [int(result["image"][k][0, 0, 0]) for k in CAMERAS] == [0, 1, 2]
+    with pytest.raises(ValueError):
+        Inputs()({**data, "actions": np.ones((50, 29))})
 
 
 def test_loopback(monkeypatch):

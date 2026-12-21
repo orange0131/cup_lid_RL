@@ -19,7 +19,7 @@ def manifest(ck):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("op", choices=("bundle", "upload", "push-reviewed", "fetch-editor"))
+    parser.add_argument("op", choices=("bundle", "upload", "push-reviewed", "fetch-policy"))
     args = parser.parse_args()
     station = LOCAL / "station"
     ck = (station / ".deployment/checkpoints" / RUN).resolve()
@@ -58,19 +58,21 @@ def main():
                 input=("\0".join(paths) + "\0").encode(),
             )
 
-    if args.op == "fetch-editor":
-        name = os.environ["RL_EDITOR"]
+    if args.op == "fetch-policy":
+        name = os.environ["RL_POLICY"]
         digest = os.environ["RL_SHA256"]
-        if not re.fullmatch(r"editor-[0-9]+[.]npz", name) or not re.fullmatch("[0-9a-f]{64}", digest):
-            raise ValueError("Invalid editor name or digest")
-        out = LOCAL / "editors"
+        if not re.fullmatch(r"expo-[0-9]+[.]safetensors", name) or not re.fullmatch(
+            "[0-9a-f]{64}", digest
+        ):
+            raise ValueError("Invalid policy name or digest")
+        out = LOCAL / "policies"
         out.mkdir(exist_ok=True)
         tmp = out / (digest + ".partial")
         subprocess.run(["rsync", "-t", f"{host}:{dest}/work/{name}", str(tmp)], check=True)
         if sha(tmp) != digest:
-            raise ValueError("Editor checksum mismatch")
-        tmp.replace(out / (digest + ".npz"))
-        print(out / (digest + ".npz"))
+            raise ValueError("Policy checksum mismatch")
+        tmp.replace(out / (digest + ".safetensors"))
+        print(out / (digest + ".safetensors"))
         return
     if args.op == "push-reviewed":
         accepted = LOCAL / "accepted"
@@ -90,20 +92,32 @@ def main():
     ssh(
         f"set -eu; umask 077; mkdir -p {dest}; cd {dest}; "
         'test -f .dual-station || test -z "$(ls -A)"; touch .dual-station; '
-        "mkdir -p checkpoint work/accepted"
+        "mkdir -p checkpoint work/accepted tmp cache/openpi/big_vision"
     )
     code = [
         ROOT / "dual" / name
-        for name in ("__init__.py", "setup.py", "editor.py", "learner.py", "replay.py")
+        for name in (
+            "__init__.py",
+            "setup.py",
+            "model.py",
+            "experts.py",
+            "learner.py",
+            "replay.py",
+            "server-requirements.txt",
+        )
     ]
-    send(
-        ROOT,
-        code
-        + [ROOT / "expo-ft/expo_ft/utils/update_schedule.py", ROOT / "scripts/dual_server.sh", sums],
-        ".",
-    )
+    for folder in ("expo_ft", "single_franka", "configs"):
+        code.extend(
+            p
+            for p in (ROOT / "expo-ft" / folder).rglob("*")
+            if p.is_file() and p.suffix in (".py", ".json") and not p.is_symlink()
+        )
+    send(ROOT, code + [ROOT / "scripts/dual_server.sh", LOCAL / "server.env"], ".")
+    send(LOCAL, [sums], ".")
+    tokens = Path(os.environ.get("OPENPI_DATA_HOME", Path.home() / ".cache/openpi"))
+    send(tokens, [tokens / "big_vision/paligemma_tokenizer.model"], "cache/openpi")
     send(ck, [p for p in ck.rglob("*") if p.is_file()], "checkpoint", ("--checksum",))
-    ssh(f"cd {dest}/checkpoint && sha256sum --quiet -c ../.local/checkpoint.sha256")
+    ssh(f"cd {dest}/checkpoint && sha256sum --quiet -c ../checkpoint.sha256")
 
 
 if __name__ == "__main__":

@@ -62,6 +62,7 @@ def setup(source):
         repository=str(local),
         checkpoint=str(ck),
         mode="train-rtc",
+        steps=8,
         initialization="home",
         speed="fast",
         record=True,

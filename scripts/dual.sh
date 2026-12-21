@@ -3,18 +3,28 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 export PYTHONDONTWRITEBYTECODE=1
 role=$1; shift
+if [[ -f .local/remote.env ]]; then source .local/remote.env; fi
 case "$role" in
     setup) exec python3 -m dual.setup "$@" ;;
-    bundle|upload|push-reviewed|fetch-editor) exec python3 -m dual.transfer "$role" ;;
-    review) exec .local/station/.venv/bin/python -m dual.replay "$@" ;;
+    bundle|upload|push-reviewed|fetch-policy) exec python3 -m dual.transfer "$role" ;;
+    actor-deps) exec uv pip install --python .local/station/.venv/bin/python --target .local/expo-deps --no-deps tensorflow-probability==0.25.0 gast==0.7.0 ;;
+    review)
+        root="$PWD"
+        source .local/station/deploy/fr3_sharpa_runtime/env.sh
+        export PYTHONPATH="$root:$root/expo-ft:$PYTHONPATH"
+        exec pixi run --locked --manifest-path "$SHARPA_ROS_PROJECT/pixi.toml" -e ros2 \
+            bash -c 'source "$1"; shift; exec python -m dual.replay "$@"' -- "$SHARPA_ROOT/.deployment/sharpa_ros_messages/install/setup.bash" "$@" ;;
 esac
 cd .local/station
 source deploy/fr3_sharpa_runtime/env.sh
 export SHARPA_MODEL_PROFILE=full-delta SHARPA_FULL_DELTA_PORT=19769
 export SHARPA_FULL_DELTA_CHECKPOINT="$(realpath .deployment/checkpoints/shaketea14999/step-14999)"
 case "$role" in
+    actor-test)
+        export CUDA_VISIBLE_DEVICES="${DUAL_LOCAL_GPU:-0}" JAX_COMPILATION_CACHE_DIR="$PWD/../jax-cache"
+        exec "$SHARPA_PYTHON" -u ../../tests/expo_actor_smoke.py ;;
     test) exec "$SHARPA_PYTHON" -m pytest -q -s ../../tests/test_dual.py ;;
-    ui) export CUDA_VISIBLE_DEVICES="${DUAL_LOCAL_GPU:-0}"; exec bash deploy/fr3_sharpa_control/ui.sh --port 8876 ;;
+    ui) export CUDA_VISIBLE_DEVICES="${DUAL_LOCAL_GPU:-0}" JAX_COMPILATION_CACHE_DIR="$PWD/../jax-cache"; exec bash deploy/fr3_sharpa_control/ui.sh --port 8876 ;;
     pedal) exec "$SHARPA_ROS_PROJECT/.pixi/envs/ros2/bin/python" -m dual.pedal ;;
     check)
         "$SHARPA_ROS_PROJECT/.pixi/envs/ros2/bin/python" -m dual.inputs
