@@ -23,6 +23,7 @@ from single_franka.policy_transfer import flatten, inference_parameters
 from .experts import Experts, select, episode
 from .model import CAMERAS, FIELDS, WINDOW, PROMPTS, contract, recipe
 from .setup import sha, IDENTITY
+from .replay import REWARD_VERSION
 
 MIX = dict(latest_episodes=20, expert_batch_size=16, online_success_batch_size=48)
 ROOT = Path("checkpoint").resolve()
@@ -36,7 +37,9 @@ def layout():
     np.testing.assert_array_equal(
         jax.pmap(lambda x: jax.lax.psum(x, "d"), axis_name="d")(np.arange(4)), [6] * 4
     )
-    mesh = jax.sharding.Mesh(np.array(devices).reshape(1, 4), (sharding.BATCH_AXIS, sharding.FSDP_AXIS))
+    mesh = jax.sharding.Mesh(
+        np.array(devices).reshape(1, 4), (sharding.BATCH_AXIS, sharding.FSDP_AXIS)
+    )
     data = jax.sharding.NamedSharding(mesh, jax.sharding.PartitionSpec(sharding.DATA_AXIS))
     rep = jax.sharding.NamedSharding(mesh, jax.sharding.PartitionSpec())
     print("FSDP", mesh, devices)
@@ -83,7 +86,8 @@ def publish(agent, cfg, n, *, directory=WORK):
         identity=IDENTITY,
         settings=settings,
         version=n,
-        run_id="dual-14999",
+        run_id="dual-14999-lid",
+        reward_version=REWARD_VERSION,
         vla_step=int(agent.actor_train_state.step),
     )
     params = dict(flatten(inference_parameters(agent)))
@@ -171,7 +175,9 @@ def smoke(cfg, plan, manifest):
     def sample(a):
         params = dict(flatten(inference_parameters(a)["vla"]))
         return {
-            k: np.asarray(v).copy() for k, v in params.items() if "lora_b" in k or "action_out_proj" in k
+            k: np.asarray(v).copy()
+            for k, v in params.items()
+            if "lora_b" in k or "action_out_proj" in k
         }
 
     before = sample(agent)
@@ -188,7 +194,12 @@ def smoke(cfg, plan, manifest):
         file = publish(agent, cfg, 2, directory=Path(test_dir))
         with safe_open(str(file), framework="flax") as saved:
             assert json.loads(saved.metadata()["manifest"])["vla_step"] == 2
-            assert set(k.split("/")[0] for k in saved.keys()) == {"vla", "encoder", "editor", "critic"}
+            assert set(k.split("/")[0] for k in saved.keys()) == {
+                "vla",
+                "encoder",
+                "editor",
+                "critic",
+            }
             for k in changed:
                 np.testing.assert_array_equal(saved.get_tensor("vla/" + k), after[k])
         print("PASS temporary EXPO snapshot", file.stat().st_size, "bytes")
@@ -201,7 +212,9 @@ def run(cfg, plan, manifest):
         WORK / "checkpoints", keep_period=20, overwrite=False, resume=True
     )
     bind_expert_contract(WORK, manifest, MIX, resuming=resume)
-    budget = EpisodeUpdateSchedule(threading.Condition(), 0, episodes_per_batch=10, updates_per_batch=20)
+    budget = EpisodeUpdateSchedule(
+        threading.Condition(), 0, episodes_per_batch=10, updates_per_batch=20
+    )
     seen = {}
     inbox = WORK / "accepted"
     pool = Experts(plan, manifest, None)
@@ -281,8 +294,10 @@ def main():
     )
     if op == "inspect":
         layout()
-        for ep in manifest["episodes"]:
-            episode(plan, ep)
+        lengths = [len(episode(plan, ep)[0]) for ep in manifest["episodes"]]
+        print(
+            "Lid-only expert frames", sum(lengths), "50-step windows", sum(n - 49 for n in lengths)
+        )
         (WORK / "candidate-experts.json").write_text(
             json.dumps([e["id"] for e in manifest["episodes"]], indent=2)
         )

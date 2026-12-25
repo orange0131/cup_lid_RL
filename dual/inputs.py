@@ -3,12 +3,13 @@
 import json
 import os
 from pathlib import Path
-from .pedal import Pedal
+from .pedal import Pedals
+from .gello import Leaders, SIDES
+from .right_hand import RightHandTransfer
+from .right_arm import TrackedArm
 import sys
 
 import numpy as np
-
-SIDES = ("left", "right")
 
 
 def dependencies():
@@ -20,18 +21,26 @@ def dependencies():
         str(gello / "third_party/DynamixelSDK/python/src"),
     ]
     sys.path.append("/usr/lib/python3/dist-packages")
-    from pico_bimanual_franka_teleop.gello_input import DualGelloJointInput, load_gello_config
+    from pico_bimanual_franka_teleop.gello_input import load_gello_config
     from pico_bimanual_franka_teleop.joint_mapping import RelativeJointMapper
     from gello.dynamixel.driver import DynamixelDriver  # noqa: F401
 
-    return DualGelloJointInput, load_gello_config(root / "config/modes/gello.yaml"), RelativeJointMapper
+    return (
+        Leaders,
+        load_gello_config(root / "config/modes/gello.yaml"),
+        RelativeJointMapper,
+    )
+
+
+TELEOP_SIDES = ("right",)
+HOME_KEYS = ("B", "arm_home")
 
 
 def transition(mode, key):
-    if key == "B" or mode == "end":
+    if key in HOME_KEYS or mode == "end":
         return "end"
     if key == "A":
-        return "hold" if mode == "human" else "human"
+        return "human" if mode == "hold" else "hold"
     if key == "C" and mode in ("hold", "human"):
         return "resume"
     return mode
@@ -49,35 +58,46 @@ class Inputs:
         reader, cfg, mapper = dependencies()
         self.node = node
         self.mode = "policy"
+        self.home_requested = False
         self.hands = {}
         self.maps = {}
+        self.transfer = None
         self.keypoints = {side: {} for side in SIDES}
         self.waiting = {side: {} for side in SIDES}
-        self.pedal = Pedal()
+        self.active_arms = set()
         schema = json.loads(Path(os.environ["SHARPA_SCHEMA_PATH"]).read_text())
-        if tuple(schema["joint_names"]) != SHARPA_JOINT_NAMES or schema["unit"] != "rad":
+        if (
+            tuple(schema["joint_names"]) != SHARPA_JOINT_NAMES
+            or schema["unit"] != "rad"
+        ):
             raise ValueError("Hand schema mismatch")
         self.names = SHARPA_JOINT_NAMES
         self.bounds = np.array(schema["joint_limits"])
         gateway = yaml.safe_load(Path(os.environ["SHARPA_GATEWAY_CONFIG"]).read_text())
         cap = gateway["teleop_safety_gateway"]["ros__parameters"]["max_joint_speed"]
         self.subs = []
-        for i, side in enumerate(SIDES):
+        for side in TELEOP_SIDES:
+            i = SIDES.index(side)
             params = getattr(cfg, side)
             arm = slice(7 * i, 7 * i + 7)
-            self.maps[side] = mapper(
-                LOWER_LIMITS[arm],
-                UPPER_LIMITS[arm],
-                params.max_relative_delta,
-                params.joint_sensitivity,
-                min(cap, cfg.max_target_velocity),
-                1 / 30,
-                params.joint_limit_margin,
+            self.maps[side] = TrackedArm(
+                mapper(
+                    LOWER_LIMITS[arm],
+                    UPPER_LIMITS[arm],
+                    params.max_relative_delta,
+                    params.joint_sensitivity,
+                    min(cap, cfg.max_target_velocity),
+                    1 / 30,
+                    params.joint_limit_margin,
+                )
             )
             topic = f"/teleop/sharpa/{side}/target"
             self.subs.append(
                 node.create_subscription(
-                    JointState, topic, lambda m, s=side: self.glove(s, m), qos_profile_sensor_data
+                    JointState,
+                    topic,
+                    lambda m, s=side: self.glove(s, m),
+                    qos_profile_sensor_data,
                 )
             )
             self.subs.append(
@@ -88,21 +108,30 @@ class Inputs:
                     qos_profile_sensor_data,
                 )
             )
-        self.reader = reader(cfg, self)
-
-    def poll(self):
-        return dict.fromkeys(SIDES, True)
-
-    def deny(self, side, reason):
-        raise RuntimeError(f"{side}: {reason}")
+        self.pedal = Pedals()
+        try:
+            self.reader = reader(cfg, sides=TELEOP_SIDES)
+        except BaseException:
+            self.pedal.close()
+            raise
 
     def points(self, side, message):
-        xyz = np.asarray([[p.position.x, p.position.y, p.position.z] for p in message.poses])
-        self.pair(side, message, self.keypoints, xyz.shape == (25, 3) and np.isfinite(xyz).all())
+        xyz = np.asarray(
+            [[p.position.x, p.position.y, p.position.z] for p in message.poses]
+        )
+        self.pair(
+            side,
+            message,
+            self.keypoints,
+            xyz.shape == (25, 3) and np.isfinite(xyz).all(),
+        )
 
     def glove(self, side, message):
         self.pair(
-            side, message, self.waiting, (tuple(message.name), np.asarray(message.position, dtype=float))
+            side,
+            message,
+            self.waiting,
+            (tuple(message.name), np.asarray(message.position, dtype=float)),
         )
 
     def pair(self, side, message, queue, value):
@@ -121,10 +150,16 @@ class Inputs:
 
     def read(self):
         sample = self.reader.sample()
-        if sample is None or not all(sample.activations.values()):
+        if sample is None or not sample.activations.get("right"):
             raise RuntimeError("Missing or stale GELLO input")
+        missing = [side for side in TELEOP_SIDES if side not in self.hands]
+        if missing:
+            raise RuntimeError(
+                f"Missing paired Manus keypoints and Sharpa targets: {', '.join(missing)}. "
+                "Check the glove terminal for missing frames or rejected V4 joint angles."
+            )
         hands = {}
-        for side in SIDES:
+        for side in TELEOP_SIDES:
             stamp, names, q = self.hands[side]
             if not 0 <= self.node.get_clock().now().nanoseconds - stamp <= 200_000_000:
                 raise RuntimeError(f"Stale {side} Manus target")
@@ -135,8 +170,11 @@ class Inputs:
             hands[side] = q
         return sample.positions, hands
 
-    def ready(self):
-        for side in SIDES:
+    def ready(self, *, start_stream=False):
+        if start_stream:
+            self.reader.sample(arm=True)
+        self.reader.report()
+        for side in TELEOP_SIDES:
             topic = f"/teleop/sharpa/{side}/target"
             if self.node.count_publishers(topic) != 1:
                 raise RuntimeError(f"Require one input-only Manus publisher on {topic}")
@@ -145,34 +183,91 @@ class Inputs:
             raise RuntimeError("Pedal pressed before RTC started")
 
     def tick(self, previous, feedback, now):
-        from deploy.fr3_sharpa_runtime.sdk_direct import SDK_SLEW_LIMIT_RAD
-        from deploy.fr3_sharpa_runtime.preflight import FIRST_TARGET_LIMITS_RAD, GROUP_SLICES
+        from deploy.fr3_sharpa_runtime.preflight import (
+            FIRST_TARGET_LIMITS_RAD,
+            GROUP_SLICES,
+        )
 
         events = list(self.pedal.keys())
         old = self.mode
-        for key in events:
-            self.mode = transition(self.mode, key)
+        # Coalesce simultaneous A edges. One control tick cannot skip the pause.
+        if self.mode != "end":
+            if any(key in HOME_KEYS for key in events):
+                self.home_requested = True
+                self.mode = "end"
+            elif "A" in events:
+                self.mode = transition(old, "A")
+            elif "C" in events:
+                self.mode = transition(old, "C")
+
+        entering = old == "hold" and self.mode == "human"
+        if self.mode != "human":
+            self.active_arms.clear()
+            self.transfer = None
+        elif entering:
+            self.maps["right"].reset()
+            # Require a separate arm pedal press after every hand takeover.
+            self.active_arms.clear()
+        elif "arm_right" in events:
+            self.maps["right"].reset()
+            self.active_arms.symmetric_difference_update({"right"})
+
         if events:
-            print(f"Pedal {events} -> {self.mode}", file=sys.stderr, flush=True)
+            print(
+                f"Pedal {events} -> {self.mode} arms={sorted(self.active_arms)}"
+                f" home_requested={self.home_requested}",
+                file=sys.stderr,
+                flush=True,
+            )
         if self.mode == "policy":
             return None
         if self.mode == "end":
             return previous.copy()
-        leaders, hands = self.read()
-        for name, part in GROUP_SLICES.items():
-            if np.max(np.abs(previous[part] - feedback[part])) > FIRST_TARGET_LIMITS_RAD[name]:
+
+        # The ROS worker checks fresh measured state for all four devices.
+        # Both FR3 tracking guards stay active, including while holding.
+        for name in ("left_fr3", "right_fr3"):
+            part = GROUP_SLICES[name]
+            if (
+                np.max(np.abs(previous[part] - feedback[part]))
+                > FIRST_TARGET_LIMITS_RAD[name]
+            ):
                 raise RuntimeError(f"Unsafe takeover tracking error: {name}")
+
         command = previous.copy()
-        if self.mode == "human":
-            for side, base in zip(SIDES, (0, 29)):
-                arm, hand = slice(base, base + 7), slice(base + 7, base + 29)
-                if old != "human":
-                    self.maps[side].reset()
-                command[arm] = self.maps[side].update(
-                    leaders[side], True, feedback[arm], now=now, engage_target=previous[arm]
-                )
-                step = min(SDK_SLEW_LIMIT_RAD / 2, 1 / 30)
-                command[hand] += np.clip(hands[side] - previous[hand], -step, step)
+        if self.mode != "human":
+            return command
+
+        try:
+            leaders, hands = self.read()
+        except (RuntimeError, ValueError) as error:
+            if not entering:
+                raise
+            self.mode = "hold"
+            self.active_arms.clear()
+            print(
+                f"Right takeover blocked; still holding. Press A again after recovery: {error}",
+                file=sys.stderr,
+                flush=True,
+            )
+            return command
+
+        arm = GROUP_SLICES["right_fr3"]
+        hand = GROUP_SLICES["right_sharpa"]
+        if entering:
+            self.transfer = RightHandTransfer(
+                previous[hand], feedback[hand], now, self.bounds
+            )
+        command[hand] = self.transfer.update(
+            previous[hand], feedback[hand], hands["right"], now
+        )
+        if "right" in self.active_arms:
+            command[arm] = self.maps["right"].update(
+                leaders["right"],
+                previous[arm],
+                feedback[arm],
+                now,
+            )
         return command
 
     def close(self):

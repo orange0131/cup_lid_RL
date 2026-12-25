@@ -1,6 +1,14 @@
 --- a/deploy/fr3_sharpa_control/plan.py
 +++ b/deploy/fr3_sharpa_control/plan.py
-@@ -55,7 +55,8 @@
+@@ -8,6 +8,7 @@
+ import subprocess
+ import sys
+ 
++from dual import lid_policy
+ from deploy.fr3_sharpa_runtime.config import DEFAULT_PROMPT
+ 
+ KNOWN_STATS = {
+@@ -63,7 +64,8 @@
      from .share0 import BUNDLE
      if (BUNDLE / "BUNDLE_MANIFEST.json").is_file():
          catalog.append({"label": "摇茶 SHARE-0", "arm_home": "", "checkpoints": [{"name": "A1 Post100K · native78", "path": str(BUNDLE)}]})
@@ -10,8 +18,11 @@
  
  
  def repository_info(path):
-@@ -246,6 +247,12 @@
+@@ -252,8 +254,15 @@
+     train_rtc_max_delay: int = 0
+     prompt: str = DEFAULT_PROMPT
      arm_home: str = ""
++    lid_policy: str = "base"
  
      def plan(self, *, cache=None, machine_root=None):
 +        root = Path(__file__).resolve().parents[2]
@@ -23,7 +34,7 @@
          if (Path(self.checkpoint).expanduser() / "BUNDLE_MANIFEST.json").is_file():
              from .share0 import plan
              return plan(self)
-@@ -335,7 +342,7 @@
+@@ -343,7 +352,7 @@
          task = next((entry for entry in task_catalog(machine)
                       if any(item["path"] == model["checkpoint"] for item in entry["checkpoints"])), None)
          if task and task["label"] in ("盖盖子摇茶 Subtask", "盖盖子摇茶 subtask_t+2"):
@@ -32,10 +43,107 @@
          if task and task["label"] == "接茶":
              port = 18768  # The independent 摇茶 service uses 18767.
          if memory and (not task or task["label"] != "捣柠檬 Memory58" or self.prompt != model["task_prompt"]):
+@@ -404,7 +413,9 @@
+                           description="10 Hz 模型目标，30 Hz 插值下发，每轮 3 个模型目标")
+         if self.mode == "memory58-rolling":
+             result["description"] = "Memory58 异步滚动 · 10 Hz 目标，30 Hz 下发，9 插值点后请求新预测，切换阶段重新衔接"
+-        result["approval"] = hashlib.sha256(json.dumps({"settings": result["settings"], "identity": model["identity"],
++        policy, path = lid_policy.resolve(self.lid_policy)
++        result["lid_policy"] = {**policy, "path": str(path) if path else None}
++        result["approval"] = hashlib.sha256(json.dumps({"settings": result["settings"], "identity": model["identity"], "lid": policy,
+             "profile": model["profile"], "commit": commit, "branch": branch, "home_sha256": result["home_sha256"]}, sort_keys=True).encode()).hexdigest()
+         return result
+ 
+@@ -417,6 +428,7 @@
+         return environment(dict(os.environ), plan)
+     profile = get_model_profile(plan["model"]["profile"])
+     env = dict(os.environ)
++    lid_policy.configure(env, plan["lid_policy"])
+     env.pop("SHARPA_MEMORY58", None)
+     env.pop("SHARPA_SUBTASK_FILE", None)
+     env.pop("SHARPA_CAMERA_GATE_FD", None)  # Only the current hardware supervisor may grant admission.
 --- a/deploy/fr3_sharpa_control/controller.py
 +++ b/deploy/fr3_sharpa_control/controller.py
-@@ -169,15 +169,7 @@
-                 plan["model"]["profile"], plan["port"], "share0" if plan["model"]["profile"] == "share0" else plan["settings"]["mode"])
+@@ -10,6 +10,7 @@
+ import threading
+ import time
+ 
++from dual import lid_policy, retention
+ from .plan import DeploymentSettings, allocate_run, plan_environment
+ from .recording import mark_stop, rpc, write_json
+ from deploy.fr3_sharpa_runtime.camera_lease import CameraLease, LEASE_ENV
+@@ -42,7 +43,7 @@
+     return next((line.strip()[:600] for line in reversed(lines) if line.strip()), "")
+ 
+ 
+-def port_listening(port):
++def listener_inode(port):
+     """Linux listen-table probe, without bogus HTTP handshakes in model logs."""
+     for name in ("tcp", "tcp6"):
+         path = Path("/proc/net") / name
+@@ -54,8 +55,12 @@
+             if fields[3] == "0A" and int(encoded_port, 16) == port and address in (
+                 "0100007F", "00000000", "00000000000000000000000000000000"
+             ):
+-                return True
+-    return False
++                return fields[9]
++    return None
++
++
++def port_listening(port):
++    return listener_inode(port) is not None
+ 
+ 
+ def probe(mode, port):
+@@ -84,6 +89,8 @@
+         self.runtime = self.model = self.recorder = None
+         self.model_key = None
+         self.model_ready = False
++        self.external_listener = None
++        self.loaded_lid = None
+         self.model_directory = None
+         self.execution_directory = None
+         self.operation = None
+@@ -103,14 +110,22 @@
+ 
+     def snapshot(self):
+         with self.lock:
+-            state = dict(self.state)
+             directory = self.directory
+             model_directory = self.model_directory
+             execution_directory = self.execution_directory
+             alive = self.model is not None and self.model.poll() is None
++            if self.model_ready and self.model is None and self.external_listener is not None:
++                if listener_inode(self.plan["port"]) != self.external_listener:
++                    self.model_ready = False
++                    self.loaded_lid = None
++                    self.state.update(phase="model_off", message="外部推理端已退出或更换，请重新核对权重并启动推理")
++            state = dict(self.state)
+             state["model_running"] = alive or (self.model_ready and self.model is None)
+             state["model_ready"] = self.model_ready and (alive or self.model is None)
+             state["model_key"] = self.model_key
++            state["loaded_lid"] = self.loaded_lid if state["model_ready"] and not (
++                self.operation == "model" and state.get("running")
++            ) else None
+             state["model_owned"] = alive
+             state["operation"] = self.operation
+             state["execution_running"] = bool(state.get("running") and self.operation == "execute")
+@@ -161,23 +176,18 @@
+             return self.snapshot()
+ 
+     def preview(self, values):
+-        return DeploymentSettings(**values).plan(cache=self.cache, machine_root=self.root)
++        plan = DeploymentSettings(**values).plan(cache=self.cache, machine_root=self.root)
++        plan["model_key"] = self._model_identity(plan)
++        return plan
+ 
+     @staticmethod
+     def _model_identity(plan):
+         return (plan["settings"]["repository"], plan["commit"], plan["model"]["identity"],
+-                plan["model"]["profile"], plan["port"], "share0" if plan["model"]["profile"] == "share0" else plan["settings"]["mode"])
++                plan["model"]["profile"], plan["port"], plan["settings"]["mode"],
++                plan["lid_policy"]["id"])
  
      def start_model(self, values):
 -        # Home, playback speed/steps and recording are execution settings. Model
@@ -51,32 +159,130 @@
  
      def _require_model(self, plan, env):
          if not self.model_ready or self.model_key != self._model_identity(plan):
+@@ -278,7 +288,11 @@
+             result = subprocess.run(command, env=env, cwd=root, stdout=subprocess.PIPE,
+                                     stderr=subprocess.DEVNULL, timeout=5)
+             if result.returncode == 0:
+-                write_json(self.directory / "model_metadata.json", json.loads(result.stdout))
++                metadata = json.loads(result.stdout)
++                loaded = lid_policy.confirmed(metadata, plan["lid_policy"])
++                write_json(self.directory / "model_metadata.json", metadata)
++                with self.lock:
++                    self.loaded_lid = loaded
+             return result.returncode == 0
+         except (OSError, ValueError, subprocess.TimeoutExpired):
+             return False
+@@ -312,8 +326,11 @@
+                     status = json.loads(report.read_text())
+                     if status.get("status") != "COMPLETE":
+                         raise RuntimeError("导出进程未提供COMPLETE结果")
++                    write_json(report, {**status, "export_confirmed": True})
+                 except Exception as error:
+                     write_json(report, {"status": "FAILED", "error": str(error)})
++                else:
++                    retention.cleanup_discarded(directory)
+         thread = threading.Thread(target=work, daemon=True, name="sharpa-video-export")
+         self.export_threads.append(thread)
+         thread.start()
+@@ -327,12 +344,13 @@
+         if self.model and self.model.poll() is None and key != self.model_key:
+             self._close_model()
+         self._cancelled()
+-        occupied = port_listening(self.plan["port"])
++        occupied = listener_inode(self.plan["port"])
+         if occupied:
+             if not self._probe(env):
+                 raise RuntimeError("服务端口已有不匹配的模型/模式；不会关闭不属于本UI的服务")
+             if self.model is not None and self.model.poll() is not None:
+                 self.model = None
++            self.external_listener = occupied if self.model is None else None
+             self.model_key = key
+             return
+         if self.model is None or self.model.poll() is not None:
+@@ -383,6 +401,8 @@
+         self.model = None
+         self.model_key = None
+         self.model_ready = False
++        self.external_listener = None
++        self.loaded_lid = None
+ 
+     def close_model(self):
+         with self.lock:
+@@ -484,7 +504,7 @@
+             camera_lease = CameraLease().acquire()
+             env[LEASE_ENV] = str(camera_lease.fd)
+             self.update("hardware_up", (
+-                "正在核对相机占用并启动硬件；随后并行验证视频与执行Home，均成功后才开始任务"
++                "正在检查三路图像及主相机亮度和帧率，通过后才启动控制端和 Home"
+                 if "--defer-camera-check" in self.plan["hardware"] else
+                 "正在按相机策略核对占用、等待释放并验证三路图像；通过后才启动执行端"))
+             hardware_up = True  # Includes partially successful compose up.
 --- a/deploy/fr3_sharpa_runtime/sdk_direct_motion_ros.py
 +++ b/deploy/fr3_sharpa_runtime/sdk_direct_motion_ros.py
-@@ -61,6 +61,7 @@
+@@ -36,6 +36,8 @@
+     parser.add_argument("--speed-rad-s", type=float, default=0.03)
+     parser.add_argument("--execute-speed-scale", type=float, default=1.0)
+     args = parser.parse_args()
++    from dual import sharpa_rx
++    sharpa_rx.launch(__spec__.name)
+     from .shutdown import DisableSettings, save_shutdown_report, stderr
+     DisableSettings.from_env()  # Reject invalid shutdown bounds before touching devices.
+     save_shutdown_report({"status": "PENDING", "reason": "SDK worker has not completed shutdown"})
+@@ -61,8 +63,10 @@
      session_id = f"openpi-sdk-direct-{uuid.uuid4().hex}"
      sequence = 0
      clipping_report = None
 +    inputs = None
      stream = None
      first_after_home = False
++    startup_home = None
      stream_tick = None
-@@ -114,6 +115,14 @@
+     stream_log = None
+     stream_last_command = None
+@@ -114,9 +118,19 @@
              raise RuntimeError(
                  "sdk_direct requires exclusive Sharpa SDK ownership; stop existing "
                  "sharpa_driver before starting direct execution")
 +        from dual.inputs import Inputs
 +        from dual.handoff import Handoff
++        rx_guard = sharpa_rx.preflight()
 +        inputs = Inputs(node)
 +        handoff = Handoff(inputs)
 +        deadline = time.monotonic() + 5
-+        while len(inputs.hands) < 2 and time.monotonic() < deadline:
++        while "right" not in inputs.hands and time.monotonic() < deadline:
 +            rclpy.spin_once(node, timeout_sec=0.05)
 +        inputs.ready()
          connect_error = None
          for attempt in range(3):
              try:
-@@ -172,7 +181,7 @@
++                rx_guard.wave_reset_joints()
+                 executor.connect()
+                 connect_error = None
+                 break
+@@ -127,6 +141,7 @@
+                     time.sleep(1.0)
+         if connect_error is not None:
+             raise connect_error
++        sharpa_rx.require_sdk_bindings(rx_guard)
+         arm_pub = node.create_publisher(ArmCommand, config.FR3_TOPIC, 10)
+         hand_pubs = (
+             node.create_publisher(JointState, "/sharpa/left/joint_states", 10),
+@@ -141,13 +156,8 @@
+                         ("left", hand_pubs[0], executor.left),
+                         ("right", hand_pubs[1], executor.right),
+                     ):
+-                        state = hand.read_joint_state()
+                         message = JointState()
+-                        message.header.stamp = node.get_clock().now().to_msg()
+-                        message.name = [f"{side}_{name}" for name in state.names]
+-                        message.position = list(state.position)
+-                        message.velocity = list(state.velocity)
+-                        message.effort = list(state.effort)
++                        sharpa_rx.fill_message(message, side, hand._wave.get_states())
+                         publisher.publish(message)
+                 except Exception as error:
+                     now = time.monotonic()
+@@ -172,7 +182,7 @@
                  now = time.monotonic()
                  if now >= stream_tick:
                      current = fresh_feedback()
@@ -85,25 +291,49 @@
                      transition = target_chunk(command)
                      transition[0] = stream_last_command
                      # RTC follows model timing; hand speed is configured in the SDK.
-@@ -180,7 +189,7 @@
+@@ -180,7 +190,8 @@
                      executor.send(command[LEFT_SHARPA_SLICE], command[RIGHT_SHARPA_SLICE])
                      command_stamp = publish_frame(command)
                      stream_last_command = command.copy()
 -                    stream_event("frame", generation=stream.generation, phase=stream.phase(now),
-+                    stream_event("frame", source=inputs.mode, epoch=handoff.epoch, prompt=prompt, generation=stream.generation, phase=stream.phase(now),
++                    stream_event("frame", source=inputs.mode, active_arms=sorted(inputs.active_arms), epoch=handoff.epoch, prompt=prompt, generation=stream.generation, phase=stream.phase(now),
++                                 right_arm_limited_joints=(inputs.maps["right"].limited_joints if "right" in inputs.active_arms else []),
                                   scheduling_lateness_ms=(now - stream_tick) * 1000,
                                   target_ros_stamp_ns=command_stamp,
                                   feedback_ros_stamps_ns=list(current.ros_stamps_ns),
-@@ -198,7 +207,7 @@
+@@ -198,11 +209,30 @@
              request = json.loads(line)
              clipping_report = None
              operation = request.get("operation")
 -            if stream is not None and operation not in {"stream_status", "stream_snapshot", "stream_install", "memory_install", "stream_stop", "close"}:
 +            if stream is not None and operation not in {"resume_policy", "stream_status", "stream_snapshot", "stream_install", "memory_install", "stream_stop", "close"}:
                  raise ValueError("Cannot mix serial motion operations with an active RTC stream")
++            returning_home = False
++            if operation == "stream_stop":
++                if stream is None:
++                    raise ValueError("No active RTC stream")
++                returning_home = request.get("return_home") is True and inputs.home_requested
++                result = stream.status(time.monotonic())
++                stream_event("stop", return_home=returning_home, **result)
++                stream = None
++                stream_log.close()
++                stream_log = None
++                if not returning_home:
++                    print(json.dumps({"status": "PASS", "published": True, **result}), file=protocol, flush=True)
++                    continue
++                from dual.episode_end import finish_recording_for_home
++                request = finish_recording_for_home(recording, startup_home)
++                operation = "prepare"
++                print("[pedal-home] recording closed; returning to startup Home", file=sys.stderr, flush=True)
++                executor.resume_stream()
              if operation == "stream_start":
                  from .rtc_stream import RTCTimeline, next_command_tick
-@@ -224,12 +233,20 @@
+                 actions, clipping_report = stream_actions(request)
++                inputs.ready(start_stream=True)
+                 current = fresh_feedback()
+                 # Only the initial handover uses the existing slow approach.
+                 frames, _ = chunk_command_frames(actions, current.state, execute_steps=1,
+@@ -224,12 +254,21 @@
                  path = Path(request["events_path"])
                  path.parent.mkdir(parents=True, exist_ok=True)
                  stream_log = path.open("x", encoding="utf-8")
@@ -116,6 +346,7 @@
                      raise ValueError("No active RTC stream")
 -                print(json.dumps({"status": "PASS", **stream.status(time.monotonic())}), file=protocol, flush=True)
 +                print(json.dumps({"status": "PASS", "owner": inputs.mode, "epoch": handoff.epoch,
++                                  "home_requested": inputs.home_requested,
 +                                  **stream.status(time.monotonic())}), file=protocol, flush=True)
 +            elif operation == "resume_policy":
 +                handoff.resume(request["epoch"])
@@ -125,7 +356,7 @@
              elif operation == "stream_snapshot":
                  if stream is None:
                      raise ValueError("No active RTC stream")
-@@ -254,6 +271,7 @@
+@@ -254,6 +293,7 @@
                  if stream is None:
                      raise ValueError("No active RTC stream")
                  actions, clipping_report = stream_actions(request)
@@ -133,7 +364,39 @@
                  result = stream.install(actions, request["receipt"], time.monotonic())
                  # Check position limits; RTC hand speed is configured in the SDK.
                  transition = target_chunk(stream.sample(time.monotonic()))
-@@ -428,6 +446,11 @@
+@@ -261,15 +301,6 @@
+                 validate_action_ranges(transition, check_slew=False)
+                 stream_event("install", **result, receipt=request["receipt"], clipping=clipping_report)
+                 print(json.dumps({"status": "PASS", **result}), file=protocol, flush=True)
+-            elif operation == "stream_stop":
+-                if stream is None:
+-                    raise ValueError("No active RTC stream")
+-                result = stream.status(time.monotonic())
+-                stream_event("stop", **result)
+-                stream = None
+-                stream_log.close()
+-                stream_log = None
+-                print(json.dumps({"status": "PASS", "published": True, **result}), file=protocol, flush=True)
+             elif operation == "ready":
+                 print(json.dumps({"status": "PASS", "operation": "ready",
+                                   "feedback_topics": ["/sharpa/left/joint_states",
+@@ -337,7 +368,14 @@
+                     next_tick += DT_NS
+                 # Only the first serial or streaming handover after a completed fixed Home.
+                 first_after_home = approach.fixed_home
+-                print(json.dumps({"status": "PASS", "operation": "prepare",
++                if returning_home:
++                    print("[pedal-home] startup Home settled", file=sys.stderr, flush=True)
++                elif first_after_home:
++                    startup_home = dict(request)
++                    # Reacquire before the next observation, never wait on an old prediction.
++                    inputs.reader.wait_ready()
++                print(json.dumps({"status": "PASS", "operation": "stream_stop" if returning_home else "prepare",
++                                  "home_completed": returning_home,
+                                   **({"home_recovery": recovery} if recovery is not None else {}),
+                                   "published": True, "completed_ros_ns": node.get_clock().now().nanoseconds,
+                                   "completed_monotonic_ns": time.monotonic_ns(),
+@@ -428,6 +466,11 @@
                  shutdown_report = {"status": "FAIL", "error": str(error)}
                  stderr(f"[sharpa-shutdown] ERROR 失能确认异常，双手状态未确认: {error}")
              save_shutdown_report(shutdown_report)
@@ -156,7 +419,7 @@
                  "actions": actions.tolist(),
                  "prediction_clip_rad": args.prediction_clip_rad,
                  "execute_speed_scale": args.execute_speed_scale,
-@@ -83,10 +83,27 @@
+@@ -83,10 +83,34 @@
                  "events_path": str(directory / "control.jsonl"),
              }
          )
@@ -167,8 +430,15 @@
              status = worker.request({"operation": "stream_status"})
 +            owner = status["owner"]
 +            if owner == "end" or clock() - episode_start >= 120:
-+                worker.request({"operation": "stream_stop"})
-+                return save(dict(status="COMPLETE", completion="pedal_b" if owner == "end" else "timeout_120s", checkpoint=metadata["checkpoint"]))
++                go_home = owner == "end" and status.get("home_requested") is True
++                if go_home:
++                    stage = "return_home"
++                stopped = worker.request({"operation": "stream_stop", "return_home": go_home})
++                if go_home and stopped.get("home_completed") is not True:
++                    raise RuntimeError("Pedal Home was cancelled or not confirmed")
++                completion = "pedal_home" if go_home else "pedal_b" if owner == "end" else "timeout_120s"
++                return save(dict(status="COMPLETE", completion=completion, home_completed=go_home,
++                                 checkpoint=metadata["checkpoint"]))
 +            if owner != "policy":
 +                if future is not None:
 +                    future.cancel()
@@ -184,7 +454,7 @@
              if future is not None and future.done():
                  (metadata, actions, _), receipt = future.result()
                  # Retain the raw prediction even when the motion guard rejects it.
-@@ -94,12 +111,15 @@
+@@ -94,12 +118,15 @@
                  stage = "installing_prediction"
                  installed = worker.request(
                      {
@@ -201,7 +471,7 @@
                  accepted += 1
                  delays.append(installed["skipped"])
                  record(event="accepted", actions=actions.tolist(), receipt=receipt, installation=installed)
-@@ -168,15 +188,19 @@
+@@ -168,15 +195,19 @@
                  age = time.monotonic_ns() - observation["_captured_monotonic_ns"]
                  if not 0 <= age <= 200_000_000:
                      raise ValueError("RTC request observation is stale; stopped")
@@ -262,7 +532,21 @@
                  "action_horizon": ACTION_HORIZON, "action_hz": ACTION_HZ,
 --- a/deploy/fr3_sharpa_control/ui.py
 +++ b/deploy/fr3_sharpa_control/ui.py
-@@ -14,7 +14,7 @@
+@@ -2,6 +2,7 @@
+ import argparse
+ from contextlib import suppress
+ import json
++import os
+ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+ from pathlib import Path
+ import secrets
+@@ -9,12 +10,13 @@
+ import threading
+ from urllib.parse import parse_qs, urlparse
+ 
++from dual import lid_policy
+ from .controller import DeploymentController
+ from .plan import TASKS, desktop, inspect_checkpoint, repository_info, task_catalog
  from deploy.fr3_sharpa_runtime.config import CAMERA_MAPPING
  
  HTML = """<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -271,12 +555,525 @@
  *{box-sizing:border-box}body{margin:0;background:#eff3f6;color:#15293e;font:14px/1.55 system-ui,sans-serif}
  header{background:white;color:#123a56;border-bottom:1px solid #dae3e9;padding:6px 24px;display:flex;justify-content:space-between;align-items:center;gap:16px}
  .brand{flex:1;min-width:0}.brand-logo{display:block;width:260px;max-width:100%;height:72px;background:#123a56;-webkit-mask:url('/assets/liqing-logo.png') center/contain no-repeat;mask:url('/assets/liqing-logo.png') center/contain no-repeat}
-@@ -31,7 +31,7 @@
+@@ -31,12 +33,16 @@
  @media(max-width:1100px){.dashboard-row{grid-template-columns:1fr}.logs pre{height:220px}.camera-placeholder{height:240px}header{padding:6px 18px}main{padding:14px}}
  @media(max-width:520px){.brand-logo{height:60px;width:220px}.card{padding:14px}.row{flex-wrap:wrap}.row>*{flex-basis:42%}}
  </style><header><div class="brand"><span class="brand-logo" role="img" aria-label="厘清智能"></span></div><span id="phase" class="badge">空闲</span></header>
 -<main><section class="dashboard-row configuration" aria-label="部署配置与控制"><article class="card" id="weights-card"><h2>1 · 权重与代码</h2>
-+<main><div class="notice">在线 RL · 本机推理 · 仅在策略运行中接管。踏板 A 接管／保持，B 结束回合，C 恢复策略。最长 120 秒。</div><section class="dashboard-row configuration" aria-label="部署配置与控制"><article class="card" id="weights-card"><h2>1 · 权重与代码</h2>
++<main><div class="notice">在线 RL · 本机推理 · 仅在策略运行中接管。回合踏板 A 第一次暂停，第二次接管右手，左侧保持。右臂默认保持，另踩双臂踏板右键开启跟随，再踩保持。回合踏板 C 恢复双侧策略。任一踏板中键均会结束录制并驱动双臂双手回 Home。失能确认后在核验终端选 1 保留或 2 丢弃。最长 120 秒。</div><section class="dashboard-row configuration" aria-label="部署配置与控制"><article class="card" id="weights-card"><h2>1 · 权重与代码</h2>
  <label>部署仓库目录</label><div class="path"><input id="repository"><button onclick="browse('repository')">选择目录</button></div>
  <div class="muted" id="repoInfo">Main 与 Soft 可各用一个部署目录；不会在运行中切换 Git 分支。</div>
  <label for="task">任务</label><select id="task" disabled></select>
+ <label for="taskCheckpoint">Checkpoint</label><select id="taskCheckpoint" disabled></select>
+ <input id="checkpoint" type="hidden">
++<label for="lid_policy">盖杯阶段 RL 权重</label>
++<div class="path"><select id="lid_policy" disabled></select><button id="refreshLid" onclick="scanLid().catch(failure)">刷新列表</button></div>
++<div class="muted">仅盖杯阶段使用所选权重。摇茶、放杯归位始终使用原版 14999。</div>
++<div class="notice" role="status"><strong>盖杯实际加载</strong>　<span id="loadedLid">未加载</span><div id="lidHint"></div></div>
+ <label>模型动作类型（优先按训练证据识别）</label><select id="semantics"><option value="auto">自动识别：训练记录／已核对权重</option><option value="absolute">Absolute：全部绝对关节位置</option><option value="delta">Delta：双臂增量，双手绝对位置</option></select>
+ <div class="muted">已核对权重自动识别；证据不足时需提供训练 JSON 或按训练配置选择 Absolute／Delta。</div>
+ <details><summary>训练证据（可选，用于交叉核对）</summary><label>归档训练 JSON（可选）</label><div class="path"><input id="training_record"><button onclick="browse('training_record',true)">选择文件</button></div></details>
+@@ -78,9 +84,36 @@
+ let token='', approved=null, approvedPlan=null, approvedModelKey=null, busy=false, pickerTarget='', pickerFile=false, repoModes=['serial','rtc'], modelModes=null, previousMode='serial', repoTimer=null;
+ const $=id=>document.getElementById(id);
+ let tasks=[], activeTask=null;
+-const fields=['repository','checkpoint','mode','initialization','speed','steps','rounds','record','hand_trace','output','training_record','semantics','camera_policy','train_rtc_max_delay','prompt','arm_home'];
++const fields=['repository','checkpoint','mode','initialization','speed','steps','rounds','record','hand_trace','output','training_record','semantics','camera_policy','train_rtc_max_delay','prompt','arm_home','lid_policy'];
+ function config(){let c={};for(let f of fields)c[f]=['record','hand_trace'].includes(f)?$(f).checked:['steps','rounds','train_rtc_max_delay'].includes(f)?Number($(f).value):$(f).value;return c}
+ async function api(path,data){const r=await fetch('/api/'+path,data===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json','X-Control-Token':token},body:JSON.stringify(data)});let d=await r.json();if(!r.ok)throw Error(d.error);return d}
++let lidCatalog='', lidScanBusy=false, loadedLid=null, lidState='未加载';
++function showLid(){
++  const choice=$('lid_policy'), missing=!choice.value||choice.selectedOptions[0]?.disabled;
++  $('loadedLid').textContent=loadedLid?.label||lidState;
++  $('loadedLid').title=loadedLid?.id||'';
++  $('lidHint').textContent=missing?'所选权重不可用，请重新选择。':
++    loadedLid&&loadedLid.id!==choice.value?'选择已改变，点击「启动推理」重新加载后再核对配置。':'';
++  $('refreshLid').disabled=busy||lidScanBusy;
++  if(missing){$('start').disabled=true;$('startModel').disabled=true;$('preview').disabled=true}
++}
++async function scanLid(initial){
++  if(lidScanBusy||busy)return;
++  lidScanBusy=true; $('refreshLid').disabled=true;
++  try{
++    const list=await api('lid-policies'), select=$('lid_policy');
++    if(!busy&&lidCatalog!==JSON.stringify(list)){
++      const wanted=initial??select.value;
++      const options=list.map(p=>{const option=new Option(p.label,p.id);option.title=p.id;return option});
++      if(!list.some(p=>p.id===wanted)){
++        const unavailable=new Option('不可用 · '+wanted.slice(0,10),wanted);
++        unavailable.disabled=true;options.push(unavailable);invalidate();
++      }
++      select.replaceChildren(...options);select.value=wanted;
++      lidCatalog=JSON.stringify(list);
++    }
++  }finally{lidScanBusy=false;showLid()}
++}
+ function selectTask(task, savedCheckpoint=''){
+   const switching=activeTask!==task;
+   activeTask=task;
+@@ -158,7 +191,7 @@
+ }
+ async function inspect(){try{const c=config();const d=await api('inspect',c);if(JSON.stringify(c)!==JSON.stringify(config()))return;updateSubtasks(d);modelModes=d.supported_modes;const modes=updateModes();$('identity').textContent=`${d.finetune_mode} · ${d.semantics||'语义未知'} · ${d.action_hz} Hz / ${d.action_dim}D / horizon ${d.action_horizon}\n${d.evidence}${d.train_rtc?" · Train RTC 最大延迟="+d.train_rtc.max_delay+"步":""}\n归一化：${d.normalization}；噪声：${d.paper_algorithm?'相关噪声 β='+d.paper_algorithm.beta:'独立高斯'}\n可用模式：${modeNames(modes)}`;invalidate()}catch(e){failure(e)}}
+ async function repositoryChanged(){try{let d=await api('repository?path='+encodeURIComponent($('repository').value));repoModes=d.modes;$('repoInfo').textContent='当前分支：'+d.branch+'；仅可选当前代码支持的模式';updateModes();invalidate()}catch(e){failure(e)}}
+-async function preview(){try{const c=config();const p=await api('preview',c);$('previewText').textContent=JSON.stringify({分支:p.branch,提交:p.commit.slice(0,8),权重:p.model.checkpoint,模型:p.model.profile,证据:p.model.evidence,归一化:p.model.normalization,论文设置:p.model.paper_algorithm?{归一化:p.model.paper_algorithm.mode,相关噪声系数:p.model.paper_algorithm.beta}:null,方式:p.description,任务指令:c.prompt,模型输入旋转:p.model.input_image_rotations||{},姿态:c.initialization,Home任务:p.home_label,Home文件:c.arm_home||null,速度:c.speed,轮数:c.rounds,录制:c.record,手部三条数据:c.hand_trace,相机策略:c.camera_policy,归档:p.settings.output},null,2);approved=JSON.stringify(c);approvedPlan=p.approval;approvedModelKey=JSON.stringify([p.settings.repository,p.commit,p.model.identity,p.model.profile,p.port,p.model.profile==='share0'?'share0':p.settings.mode]);$('previewSummary').textContent='执行配置已核对 · 点击展开';$('error').textContent='';await refresh()}catch(e){invalidate();failure(e)}}
++async function preview(){try{const c=config();const p=await api('preview',c);$('previewText').textContent=JSON.stringify({分支:p.branch,提交:p.commit.slice(0,8),权重:p.model.checkpoint,盖杯阶段:p.lid_policy.label,摇茶和归位:"原版 14999",模型:p.model.profile,证据:p.model.evidence,归一化:p.model.normalization,论文设置:p.model.paper_algorithm?{归一化:p.model.paper_algorithm.mode,相关噪声系数:p.model.paper_algorithm.beta}:null,方式:p.description,任务指令:c.prompt,模型输入旋转:p.model.input_image_rotations||{},姿态:c.initialization,Home任务:p.home_label,Home文件:c.arm_home||null,速度:c.speed,轮数:c.rounds,录制:c.record,手部三条数据:c.hand_trace,相机策略:c.camera_policy,归档:p.settings.output},null,2);approved=JSON.stringify(c);approvedPlan=p.approval;approvedModelKey=JSON.stringify(p.model_key);$('previewSummary').textContent='执行配置已核对 · 点击展开';$('error').textContent='';await refresh()}catch(e){invalidate();failure(e)}}
+ async function startModel(){try{const c=config();showLog('inference');await api('start-model',{settings:c});await refresh()}catch(e){failure(e)}}
+ function showLog(name){for(let key of ['hardware','inference','execution'])$('terminal-'+key).classList.toggle('is-active',key===name)}
+ async function start(){try{if(approved!==JSON.stringify(config()))throw Error('配置已改变，请重新核对');await api('start',{settings:config(),approval:approvedPlan});showLog('execution');busy=true;$('start').disabled=true;await refresh()}catch(e){failure(e)}}
+@@ -181,15 +214,24 @@
+ if(!mash)$('mashStatus').textContent='启动执行后可切换阶段';
+ $('message').textContent=s.message;$('modelState').textContent=s.model_loading?'正在加载／停止':s.model_ready?(s.model_owned?'已就绪':'已就绪（外部终端）'):s.model_running?'未就绪':'未启动';$('executionState').textContent=s.execution_running?'执行／清理中':'未运行';
+ $('stop').disabled=!s.execution_running||s.stop_requested;$('start').disabled=busy||!s.model_ready||JSON.stringify(s.model_key)!==approvedModelKey||approved!==JSON.stringify(config());$('startModel').disabled=busy||!$('checkpoint').value;$('closeModel').disabled=s.execution_running||(!s.model_owned&&!s.model_loading);$('preview').disabled=busy||!$('checkpoint').value;$('task').disabled=busy;$('taskCheckpoint').disabled=busy||!activeTask?.checkpoints.length;
++loadedLid=s.loaded_lid;
++lidState=s.model_loading?'等待推理端确认':s.model_running?'未确认':'未加载';
++showLid();
+ $('directory').textContent=s.directory?'本次日志目录：'+s.directory:'';$('recordStatus').textContent=[s['recording.json']?'录制：'+s['recording.json'].status:'',s['video_export.json']?'视频：'+s['video_export.json'].status:'',s['hand_comparison.json']?'手部数据：'+s['hand_comparison.json'].status+(s['hand_comparison.json'].output?' · '+s['hand_comparison.json'].output:''):'',s.exports.length?'后台导出：'+s.exports.length+'项':''].filter(Boolean).join(' · ');
+ for(let key of ['hardware','inference','execution']){let pre=$('log-'+key),end=pre.scrollTop+pre.clientHeight>=pre.scrollHeight-8;let text=s.logs[key]||({'hardware':'尚无硬件日志','inference':'尚无推理日志','execution':'尚无执行日志'})[key];if(pre.textContent!==text){pre.textContent=text;if(end)pre.scrollTop=pre.scrollHeight}}
+-for(let f of fields)$(f).disabled=busy;const canSwitch=s.phase==='running'&&!s.stop_requested&&['serial','rtc','paper-rtc','train-rtc','train-paper-rtc'].includes(s.plan?.settings?.mode);$('subtask').disabled=busy&&!canSwitch;$('switchSubtask').disabled=!canSwitch;if(!busy){$('steps').disabled=$('mode').value.startsWith('soft-');$('speed').disabled=['rtc','paper-rtc','train-rtc','train-paper-rtc'].includes($('mode').value)}shareMode()}catch(e){failure(e)}}
++for(let f of fields)$(f).disabled=busy;const canSwitch=s.phase==='running'&&!s.stop_requested&&['serial','rtc','paper-rtc','train-rtc','train-paper-rtc'].includes(s.plan?.settings?.mode);$('subtask').disabled=busy&&!canSwitch;$('switchSubtask').disabled=!canSwitch;if(!busy){$('steps').disabled=$('mode').value.startsWith('soft-');$('speed').disabled=['rtc','paper-rtc','train-rtc','train-paper-rtc'].includes($('mode').value)}shareMode()}catch(e){
++  loadedLid=null;lidState='连接中断，版本未确认';busy=true;showLid();
++  $('start').disabled=$('startModel').disabled=$('lid_policy').disabled=true;failure(e)
++}}
+ 
+ async function browse(target,file=false){if(busy)return;pickerTarget=target;pickerFile=file;$('chooseDirectory').hidden=file;$('browsePath').value=$(target).value||$('repository').value;$('picker').showModal();await loadDirectory()}
+ async function loadDirectory(){try{let d=await api('browse?path='+encodeURIComponent($('browsePath').value));$('browsePath').value=d.path;let box=$('entries');box.replaceChildren();for(let item of d.entries){let b=document.createElement('button');b.textContent=(item.directory?'📁 ':'📄 ')+item.name;b.onclick=()=>{if(item.directory){$('browsePath').value=item.path;loadDirectory()}else if(pickerFile)choosePath(item.path)};box.append(b)}}catch(e){failure(e)}}
+ function upDirectory(){let p=$('browsePath').value;$('browsePath').value=p.slice(0,p.lastIndexOf('/'))||'/';loadDirectory()}
+ function choosePath(path){$(pickerTarget).value=path;$('picker').close();invalidate();if(pickerTarget==='repository')repositoryChanged();if(pickerTarget==='training_record'){updateSubtasks();modelModes=null;updateModes();$('identity').textContent='权重配置已更改，请重新识别'}}
+-(async()=>{let d=await api('info');token=d.token;for(let [k,v] of Object.entries(d.defaults||{}))if(fields.includes(k)){if(['record','hand_trace'].includes(k))$(k).checked=v;else $(k).value=v}let savedSteps=$('steps').value;modeChanged();if(!$('mode').value.startsWith('soft-'))$('steps').value=savedSteps;for(let f of fields)$(f).addEventListener('input',invalidate);for(let f of ['checkpoint','training_record','semantics','train_rtc_max_delay'])$(f).addEventListener('input',()=>{updateSubtasks();modelModes=null;updateModes();$('identity').textContent='权重配置已更改，请重新识别';});$('repository').addEventListener('input',()=>{clearTimeout(repoTimer);repoTimer=setTimeout(repositoryChanged,350)});$('repository').addEventListener('change',repositoryChanged);await repositoryChanged();
++(async()=>{let d=await api('info');token=d.token;
++await scanLid(d.defaults.lid_policy??'base');
++$('lid_policy').addEventListener('change',()=>{invalidate();showLid();refresh()});
++for(let [k,v] of Object.entries(d.defaults||{}))if(fields.includes(k)){if(['record','hand_trace'].includes(k))$(k).checked=v;else $(k).value=v}let savedSteps=$('steps').value;modeChanged();if(!$('mode').value.startsWith('soft-'))$('steps').value=savedSteps;for(let f of fields)$(f).addEventListener('input',invalidate);for(let f of ['checkpoint','training_record','semantics','train_rtc_max_delay'])$(f).addEventListener('input',()=>{updateSubtasks();modelModes=null;updateModes();$('identity').textContent='权重配置已更改，请重新识别';});$('repository').addEventListener('input',()=>{clearTimeout(repoTimer);repoTimer=setTimeout(repositoryChanged,350)});$('repository').addEventListener('change',repositoryChanged);await repositoryChanged();
+ tasks=d.tasks;
+ $('task').replaceChildren(...tasks.map((task,i)=>new Option(task.label,i)));
+ const savedCheckpoint=$('checkpoint').value;
+@@ -200,7 +242,7 @@
+ $('task').addEventListener('change',()=>{selectTask(tasks[Number($('task').value)]);selectCheckpoint().catch(failure)});
+ $('taskCheckpoint').addEventListener('change',()=>selectCheckpoint().catch(failure));
+ if(savedTask)await inspect();else await selectCheckpoint();
+-showLog('execution');await refresh();setInterval(refresh,1500)})().catch(failure);
++showLog('execution');await refresh();setInterval(refresh,1500);setInterval(()=>scanLid().catch(failure),15000)})().catch(failure);
+ </script></html>"""
+ 
+ 
+@@ -248,7 +290,13 @@
+                     current_defaults = dict(defaults)
+                     with suppress(OSError, ValueError):
+                         current_defaults.update(json.loads((Path(root) / ".deployment/control_last.json").read_text()))
++                    if controller.plan is not None:
++                        current_defaults["lid_policy"] = controller.plan["settings"]["lid_policy"]
++                    elif "DUAL_POLICY" in os.environ:
++                        current_defaults["lid_policy"] = os.environ["DUAL_POLICY"]
+                     self.send(200, {"defaults": current_defaults, "token": token, "tasks": task_catalog(root)})
++                elif parsed.path == "/api/lid-policies":
++                    self.send(200, lid_policy.catalog())
+                 elif parsed.path == "/api/status":
+                     self.send(200, controller.snapshot())
+                 elif parsed.path == "/api/repository":
+--- a/deploy/fr3_sharpa_runtime/motion_worker.py
++++ b/deploy/fr3_sharpa_runtime/motion_worker.py
+@@ -14,6 +14,7 @@
+     def __init__(self, command, *, cwd, protocol_fd=False):
+         self._protocol_read = None
+         self._closed = False
++        self._stream_stopped = False
+         self._direct = protocol_fd
+         self._close_grace_s = DisableSettings.from_env().worker_grace_s if protocol_fd else 5.0
+         self._previous_sigterm = None
+@@ -39,6 +40,7 @@
+                 self._previous_sigterm = signal.signal(signal.SIGTERM, terminate)
+ 
+     def request(self, payload):
++        self._stream_stopped = False
+         try:
+             self.process.stdin.write(json.dumps(payload, allow_nan=False)+"\n")
+             self.process.stdin.flush()
+@@ -61,6 +63,7 @@
+                 if detail:
+                     reason = f"{reason}\n{detail.rstrip()}"
+                 raise RuntimeError(f"Guarded motion rejected: {reason}")
++            self._stream_stopped = payload.get("operation") == "stream_stop"
+             return report
+ 
+     def close(self):
+@@ -115,9 +118,10 @@
+                 self.process.stdin.close()
+             except (OSError, ValueError):
+                 pass
+-            # The SDK worker has its own process group. Interrupt its active
+-            # motion, but still wait for its final confirmation over the pipe.
+-            if self.process.poll() is None:
++            # Once stream_stop has returned PASS the worker is idle. EOF
++            # runs its finally block without a concurrent process-group SIGINT.
++            # Interrupt immediately if cancelled mid-motion or mid-Home.
++            if not self._stream_stopped and self.process.poll() is None:
+                 try:
+                     os.killpg(self.process.pid, signal.SIGINT)
+                 except ProcessLookupError:
+--- a/deploy/fr3_sharpa_runtime/camera_probe.py
++++ b/deploy/fr3_sharpa_runtime/camera_probe.py
+@@ -8,6 +8,8 @@
+ import sys
+ import time
+ 
++from dual import wrist_recovery
++from dual.head_camera import HeadStartup
+ from .camera_alignment_recovery import DEFAULT_RECOVERY_SEC
+ from .camera_alignment_recovery import AlignmentRecovery
+ from .camera_clock import CAMERA_STARTUP_TIMEOUT_SEC
+@@ -48,6 +50,7 @@
+     provider.camera_windows = {}
+     provider.startup_stable_s = 3.0
+     provider.startup_ready = False
++    head = HeadStartup()
+     issues, serials = {}, {}
+     qos = QoSProfile(
+         history=HistoryPolicy.KEEP_LAST,
+@@ -67,6 +70,8 @@
+             issues[key] = "图像不是有效RGB/BGR帧"
+             return
+         issues.pop(key, None)
++        if key == "cam0" and not ready:
++            head.observe(message, stamp_ns(message), time.monotonic_ns())
+         provider.remember(key, message)
+         clock_settling.observe(key, stamp_ns(message), now_ros=node.get_clock().now().nanoseconds,
+                               now_mono=time.monotonic_ns())
+@@ -81,11 +86,16 @@
+     publisher_ids = None
+     last_warning = None
+     next_clock_report = 0.0
++    next_usb_check = 0.0
+     try:
+         while (watch and ready) or time.monotonic() < deadline:
+             # Process all three streams before testing ages, rather than
+             # inspecting an old head entry after just one wrist callback.
+             spin_camera_updates(rclpy, node)
++            if not watch and time.monotonic() >= next_usb_check:
++                next_usb_check = time.monotonic() + 0.5
++                if absent := wrist_recovery.missing(expected):
++                    raise RuntimeError(f"{absent} 腕相机 USB 设备在启动验收时掉线")
+             services = node.get_service_names_and_types()
+             for key in expected:
+                 matches = [
+@@ -113,11 +123,14 @@
+                 detail = f"等待实际设备序列号，应答缺失：{sorted(set(expected) - serials.keys())}"
+                 continue
+             check_serials(expected, serials)
++            if not ready and head.report is None:
++                detail = head.detail
++                continue
+             if (issues or len(provider.latest) != 3
+                     or (not first_aligned and not provider.cameras_ready(time.monotonic_ns()))):
+                 if ready:
+                     raise RuntimeError("运行中相机图像无效；停止动作，禁止自动重启驱动")
+-                detail = (f"等待三路有效RGB帧：{issues}" if first_aligned else
++                detail = (f"等待三路有效RGB帧，缺失 {sorted(set(expected) - set(provider.latest))}，格式异常 {issues}" if first_aligned else
+                           f"等待三路连续3秒出图（cam0≥18Hz，双腕≥25Hz，间隔≤150ms）：{issues}")
+                 continue
+             publishers = {key: node.get_publishers_info_by_topic(TOPICS[key]) for key in expected}
+@@ -188,6 +201,7 @@
+                 "status": "PASS",
+                 "checked_monotonic_ns": time.monotonic_ns(),
+                 "serials": serials,
++                "head_startup": head.report,
+                 "contract": expected,
+                 "stable_seconds": 0 if first_aligned else 3,
+                 "alignment": alignment,
+@@ -224,7 +238,7 @@
+         default=os.environ.get("SHARPA_CAMERA_ALIGNMENT_RECOVERY_SEC", str(DEFAULT_RECOVERY_SEC)),
+         help="Fresh alignment retry window in [0, 0.5] seconds (default 0.3); 0 fails immediately",
+     )
+-    parser.add_argument("--first-aligned", action="store_true", help="Admit the first fresh aligned RGB triplet")
++    parser.add_argument("--first-aligned", action="store_true", help="Require the cam0 quality window and a fresh aligned RGB triplet")
+     parser.add_argument("--check", action="store_true", help="Import message types only; no ROS node or devices")
+     args = parser.parse_args()
+     try:
+--- a/deploy/fr3_sharpa_runtime/camera_startup.py
++++ b/deploy/fr3_sharpa_runtime/camera_startup.py
+@@ -1,4 +1,4 @@
+-"""Startup-only camera ownership transfer; never kill unknown processes or reset devices."""
++"""Startup-only camera ownership transfer; only recover a missing dedicated wrist before controls."""
+ # ruff: noqa: RUF001 -- Chinese operator diagnostics use Chinese punctuation.
+ 
+ import argparse
+@@ -12,6 +12,8 @@
+ import time
+ 
+ import yaml
++
++from dual import wrist_recovery
+ 
+ from .camera_lease import CameraLease
+ from .hardware_session import HardwareSession
+@@ -196,14 +198,72 @@
+             time.sleep(0.1)
+         raise RuntimeError("等待相机设备释放超时；占用信息：" + json.dumps(owners, ensure_ascii=False))
+ 
+-    def probe(self):
++    def probe(self, *, quick=False):
+         from .camera_clock import CAMERA_PROCESS_TIMEOUT_SEC
+         script = Path(__file__).with_name("camera_probe.sh")
+-        output = self.command(["bash", str(script), str(self.config)], timeout=CAMERA_PROCESS_TIMEOUT_SEC)
++        args = ["bash", str(script), str(self.config)]
++        if quick:
++            args.append("--first-aligned")
++        output = self.command(args, timeout=CAMERA_PROCESS_TIMEOUT_SEC)
+         report = json.loads(output.splitlines()[-1])
+-        if report.get("status") != "PASS":
++        if report.get("status") != "PASS" or not report.get("head_startup"):
+             raise RuntimeError("三路相机启动验证失败：" + output)
+         return report
++
++    def launch_cameras(self):
++        self.command([*self.hardware.compose, "up", "-d", "--no-deps", "openpi-cameras"])
++        items = [
++            item
++            for item in self.containers()
++            if (item["Config"].get("Labels") or {}).get("com.docker.compose.service") == "openpi-cameras"
++            and self.hardware.is_openpi(item, "openpi-cameras")
++        ]
++        if len(items) != 1:
++            raise RuntimeError("未发现唯一的本部署相机容器")
++        self.started = items[0]
++        print("[camera-startup] 在控制端启动前核对主相机亮度、实际帧率和三路图像",
++              file=sys.stderr, flush=True)
++
++    def recover_wrist(self, key):
++        if self.inspect() or any(
++            item["State"]["Running"] for item in self.hardware.inventory().values()
++        ):
++            raise RuntimeError("仍有相机或控制端运行，拒绝重置腕相机 USB")
++        recovered = wrist_recovery.recover(self.expected, key)
++        self.release()
++        if self.inspect():
++            raise RuntimeError("腕相机恢复期间出现其他相机驱动，拒绝启动")
++        return recovered
++
++    def start_cameras(self, *, quick):
++        # Caller holds CameraLease. No execution or Home can start in this loop.
++        absent = wrist_recovery.missing(self.expected)
++        for attempt in range(2):
++            recovered = self.recover_wrist(absent) if absent else False
++            self.launch_cameras()
++            try:
++                # A detected disconnect always requires full RGB and clock checks.
++                report = self.probe(quick=True) if quick and not absent else self.probe()
++                if lost := wrist_recovery.missing(self.expected):
++                    raise RuntimeError(f"{lost} 在相机验收结束时掉线")
++                if recovered:
++                    report[f"{absent}_usb_reset"] = True
++                    print(f"[camera-startup] {absent} 恢复后三路相机完整验收通过",
++                          file=sys.stderr, flush=True)
++                return report
++            except RuntimeError as error:
++                if attempt or absent:
++                    raise
++                absent = wrist_recovery.missing(self.expected)
++                if not absent:
++                    raise
++                print(f"[camera-startup] 验收期间 {absent} 掉线，先释放本次相机服务：{error}",
++                      file=sys.stderr, flush=True)
++                self.stop(self.started)
++                self.started = None
++                self.release()
++                if self.inspect():
++                    raise RuntimeError("腕相机掉线后检测到其他相机服务，禁止恢复") from error
+ 
+     def up(self, *, exclusive=False, defer_camera_check=False):
+         if not defer_camera_check:
+@@ -225,22 +285,10 @@
+             # Catch a replacement camera launcher racing with release.
+             if self.inspect():
+                 raise RuntimeError("相机释放期间出现新的驱动；拒绝重复启动")
+-            self.command([*self.hardware.compose, "up", "-d", "--no-deps", "openpi-cameras"])
+-            items = [
+-                item
+-                for item in self.containers()
+-                if (item["Config"].get("Labels") or {}).get("com.docker.compose.service") == "openpi-cameras"
+-                and self.hardware.is_openpi(item, "openpi-cameras")
+-            ]
+-            if len(items) != 1:
+-                raise RuntimeError("未发现唯一的本部署相机容器")
+-            self.started = items[0]
+-            print("[camera-startup] 相机已启动；视频验证交给受监督执行会话，与固定Home并行"
+-                  if defer_camera_check else "[camera-startup] 核对实际序列号、三路RGB、连续频率及时间戳",
++            readiness = self.start_cameras(quick=defer_camera_check)
++            print("[camera-startup] 主相机验收通过 " + json.dumps(readiness["head_startup"]),
+                   file=sys.stderr, flush=True)
+-            readiness = ({"status": "PENDING", "reason": "执行会话并行检查视频与固定Home；任务前必须汇合"}
+-                         if defer_camera_check else self.probe())
+-            # In deferred Home mode the supervised runtime owns the camera gate.
++            # The runtime still performs its own independent check and monitoring.
+             self.command([*self.hardware.compose, "up", "-d", "franka-control", "teleop-control"])
+             return {
+                 "status": "PASS",
+@@ -280,9 +328,12 @@
+         "--exclusive", action="store_true", help="Stop verified known same-camera services before startup"
+     )
+     parser.add_argument("--defer-camera-check", action="store_true",
+-                        help="Start controls now; supervised Home execution must validate cameras before task inference")
++                        help="Preflight camera quality before controls, then monitor again during Home")
+     args = parser.parse_args()
+     with CameraLease():
++        if not args.inspect:
++            from dual.head_camera import prepare_profile
++            prepare_profile()
+         startup = CameraStartup()
+         result = (
+             {
+--- a/deploy/fr3_sharpa_runtime/tests/test_camera_startup.py
++++ b/deploy/fr3_sharpa_runtime/tests/test_camera_startup.py
+@@ -112,10 +112,10 @@
+     def containers(self):
+         return [self.deployed]
+ 
+-    def probe(self):
+-        self.events.append(("probe",))
++    def probe(self, *, quick=False):
++        self.events.append(("quick_probe" if quick else "probe",))
+         self.ready = True
+-        return {"status": "PASS"}
++        return {"status": "PASS", "head_startup": {"source_hz": 20}}
+ 
+ 
+ def test_takeover_waits_for_exit_release_and_readiness_before_arm_start(config):
+@@ -129,11 +129,12 @@
+     assert order[-1][-2:] == ("franka-control", "teleop-control")
+ 
+ 
+-def test_parallel_home_starts_without_separate_probe(config):
++def test_parallel_home_requires_successful_head_preflight(config):
+     startup = FakeStartup(config, allow_parallel=True)
+     report = startup.up(exclusive=True, defer_camera_check=True)
+-    assert report["readiness"]["status"] == "PENDING"
+-    assert not any(event[-1] == "--check" or event == ("probe",) for event in startup.events)
++    assert report["readiness"]["status"] == "PASS"
++    assert startup.events[-2] == ("quick_probe",)
++    assert startup.events[-1][-2:] == ("franka-control", "teleop-control")
+ 
+ 
+ def test_no_explicit_takeover_does_not_stop_existing_services(config):
+@@ -143,11 +144,12 @@
+     assert not any(event[:2] == ("docker", "stop") for event in startup.events)
+ 
+ 
+-def test_readiness_failure_cleans_only_this_camera_without_starting_arms(config, monkeypatch):
+-    startup = FakeStartup(config)
+-    monkeypatch.setattr(startup, "probe", lambda: (_ for _ in ()).throw(RuntimeError("wrong serial")))
++@pytest.mark.parametrize("deferred", [False, True])
++def test_readiness_failure_cleans_only_this_camera_without_starting_arms(config, monkeypatch, deferred):
++    startup = FakeStartup(config)
++    monkeypatch.setattr(startup, "probe", lambda **kw: (_ for _ in ()).throw(RuntimeError("wrong serial")))
+     with pytest.raises(RuntimeError, match="wrong serial"):
+-        startup.up(exclusive=True)
++        startup.up(exclusive=True, defer_camera_check=deferred)
+     assert ("stopped", "new-deployment-camera") in startup.events
+     assert not any("franka-control" in event for event in startup.events)
+ 
+@@ -309,19 +311,74 @@
+     assert ("stopped", startup.deployed["Id"]) in startup.events
+ 
+ 
+-def test_deferred_camera_gate_starts_controls_without_claiming_video_pass(config):
+-    startup = FakeStartup(config)
+-    command = startup.command
+-    def deferred_command(args, **kwargs):
+-        if args[-2:] == ["franka-control", "teleop-control"]:
+-            startup.events.append(tuple(args))
+-            return ""
+-        return command(args, **kwargs)
+-    startup.command = deferred_command
++def test_preflight_rejects_missing_head_measurement(config, monkeypatch):
++    startup = FakeStartup(config)
++    monkeypatch.setattr(startup, "command", lambda *args, **kwargs: '{"status":"PASS"}')
++    with pytest.raises(RuntimeError, match="三路相机启动验证失败"):
++        CameraStartup.probe(startup, quick=True)
++
++
++@pytest.mark.parametrize("key", ["cam1", "cam2"])
++def test_wrist_missing_at_start_requires_full_recheck_even_in_fast_mode(key, config, monkeypatch):
++    from dual import wrist_recovery
++
++    startup = FakeStartup(config)
++    monkeypatch.setattr(wrist_recovery, "missing", lambda _: key if ("reset", key) not in startup.events else None)
++    monkeypatch.setattr(startup, "recover_wrist", lambda k: startup.events.append(("reset", k)) or True)
+     report = startup.up(exclusive=True, defer_camera_check=True)
+-    assert report["status"] == "PASS"
+-    assert report["readiness"]["status"] == "PENDING"
+-    assert ("probe",) not in startup.events
+-    assert not startup.ready
+-    assert startup.events.index(("released",)) < len(startup.events) - 1
++    assert report["readiness"][f"{key}_usb_reset"] is True
++    assert startup.events.index(("released",)) < startup.events.index(("reset", key))
++    assert startup.events[-2] == ("probe",)
+     assert startup.events[-1][-2:] == ("franka-control", "teleop-control")
++
++
++@pytest.mark.parametrize("second_failure", [True, False])
++@pytest.mark.parametrize("key", ["cam1", "cam2"])
++def test_wrist_drops_during_probe_stops_owned_service_before_retry(key, config, monkeypatch, second_failure):
++    from dual import wrist_recovery
++
++    startup = FakeStartup(config)
++    first = startup.probe
++    offline = False
++
++    def probe(*, quick=False):
++        nonlocal offline
++        if quick or second_failure:
++            offline = True
++            raise RuntimeError("offline")
++        return first()
++
++    def recover(k):
++        assert k == key
++        nonlocal offline
++        assert ("stopped", "new-deployment-camera") in startup.events
++        assert startup.events[-1] == ("released",)
++        startup.events.append(("reset",))
++        offline = False
++        return True
++
++    monkeypatch.setattr(wrist_recovery, "missing", lambda _: key if offline else None)
++    monkeypatch.setattr(startup, "probe", probe)
++    monkeypatch.setattr(startup, "recover_wrist", recover)
++    if second_failure:
++        with pytest.raises(RuntimeError, match="offline"):
++            startup.up(exclusive=True, defer_camera_check=True)
++        assert not any("franka-control" in event for event in startup.events)
++    else:
++        startup.up(exclusive=True, defer_camera_check=True)
++        assert startup.events[-2] == ("probe",)
++        assert "franka-control" in startup.events[-1]
++    assert startup.events.count(("reset",)) == 1
++
++
++@pytest.mark.parametrize("key", ["cam1", "cam2"])
++def test_wrist_recovery_refused_while_controller_active(key, config, monkeypatch):
++    from dual import wrist_recovery
++
++    startup = FakeStartup(config)
++    startup.hardware.inventory = lambda: {"franka-control": {"State": {"Running": True}}}
++    monkeypatch.setattr(wrist_recovery, "missing", lambda _: key)
++    monkeypatch.setattr(wrist_recovery, "recover", lambda *_: pytest.fail("busy"))
++    with pytest.raises(RuntimeError, match="拒绝重置"):
++        startup.up(exclusive=True, defer_camera_check=True)
++    assert not any("franka-control" in event for event in startup.events)
+--- a/deploy/fr3_sharpa_runtime/sdk_direct.py
++++ b/deploy/fr3_sharpa_runtime/sdk_direct.py
+@@ -213,9 +213,13 @@
+                 # boundary so the SDK config always receives the enum it
+                 # expects, while avoiding a fragile ``side.value`` access.
+                 resolved_side = side if isinstance(side, HandSide) else HandSide(str(side))
+-                return create_hand(SharpaConfig(
++                config = SharpaConfig(
+                     name=f"sharpa-{resolved_side.value}", side=resolved_side, serial=serial,
+-                    sdk_python_path=sdk_python_path))
++                    sdk_python_path=sdk_python_path)
++                if sdk_python_path and resolved_side == HandSide.LEFT:
++                    from dual.sharpa_settings import LeftWaveHand
++                    return LeftWaveHand(config)
++                return create_hand(config)
+             self._factory = factory
+         if not sdk_factory:
+             # Test factories may accept opaque side values and must not need

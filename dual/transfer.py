@@ -75,7 +75,7 @@ def main():
         print(out / (digest + ".safetensors"))
         return
     if args.op == "push-reviewed":
-        accepted = LOCAL / "accepted"
+        accepted = LOCAL / "accepted_lid"
         send(
             accepted,
             [
@@ -103,6 +103,7 @@ def main():
             "experts.py",
             "learner.py",
             "replay.py",
+            "jev.py",
             "server-requirements.txt",
         )
     ]

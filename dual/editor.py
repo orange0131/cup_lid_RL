@@ -8,7 +8,8 @@ import time
 
 import numpy as np
 from .setup import IDENTITY, ROOT, LOCAL, sha
-from .model import CAMERAS, FIELDS, PROMPTS, WINDOW
+from .lid_policy import validate_manifest
+from .model import FIELDS, PROMPTS
 
 
 def verify(meta):
@@ -37,18 +38,7 @@ def parameters(file, version):
         raise ValueError("Invalid EXPO policy digest")
     with safe_open(str(file), framework="flax") as archive:
         manifest = json.loads(archive.metadata()["manifest"])
-        s = manifest["settings"]
-        if not (
-            manifest["identity"] == IDENTITY
-            and manifest["version"] > 0
-            and s["action_dim"] == 58
-            and s["replan_steps"] == WINDOW
-            and tuple(s["critic_camera_keys"]) == CAMERAS
-            and s["edit_scale"] == 0.02
-            and not s["edit_action_xyzg"]
-            and s["N"] == s["n_edit_samples"] == 8
-        ):
-            raise ValueError("Wrong EXPO policy contract")
+        validate_manifest(manifest)
         values = unflatten({k: archive.get_tensor(k) for k in archive.keys()})
     if set(values) != {"vla", "encoder", "editor", "critic"}:
         raise ValueError("Incomplete EXPO snapshot")

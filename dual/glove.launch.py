@@ -2,6 +2,7 @@
 
 from pathlib import Path
 import os
+import sys
 
 from launch import LaunchDescription
 from launch.actions import Shutdown
@@ -34,15 +35,16 @@ def generate_launch_description():
                 native_library=str(library),
                 calibration_directory=str(calibration),
                 publish_rate_hz=60.0,
-                reliable_keypoints=True,
+                # Reliable mode waits for a separate sharpa_driver, absent with sdk_direct.
+                reliable_keypoints=False,
                 publish_left=True,
                 publish_right=True,
             )
         ],
     )
     retarget = Node(
-        package="manus_sharpa_teleop",
-        executable="retarget_node",
+        executable=sys.executable,
+        arguments=[str(Path(__file__).with_name("glove_limits.py"))],
         name="manus_sharpa_retarget",
         output="screen",
         on_exit=Shutdown(),

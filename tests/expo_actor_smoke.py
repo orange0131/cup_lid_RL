@@ -7,6 +7,7 @@ import tempfile
 import subprocess
 import sys
 from dual.setup import IDENTITY, sha
+from dual.replay import REWARD_VERSION
 from dual.editor import Actor, expo_path
 from dual.model import recipe, FIELDS, PROMPTS, CAMERAS
 from dual.setup import LOCAL, RUN
@@ -54,7 +55,7 @@ def main():
     import os
 
     env = dict(os.environ)
-    manifest = dict(settings=cfg, version=1, run_id="test", identity=IDENTITY, vla_step=0)
+    manifest = dict(settings=cfg, version=1, run_id="test", identity=IDENTITY, reward_version=REWARD_VERSION, vla_step=0)
     with tempfile.TemporaryDirectory(dir=LOCAL) as tmp:
         file = Path(tmp) / "test.safetensors"
         save_file(dict(flatten(values)), str(file), metadata={"manifest": json.dumps(manifest)})
@@ -84,7 +85,10 @@ def main():
                 t, delay_steps=10, schedule="exp", weight=5.0, hard_prefix=True
             )
         )
-        actions = actor.infer(obs, ctx)["actions"]
+        prompt = PROMPTS[(0, 0, 1, 2, 0)[i]]
+        actions = actor.infer({**obs, "prompt": prompt}, ctx)["actions"]
+        assert policy.last_rtc_info["edit_enabled"] == (prompt == PROMPTS[0])
+        assert policy.last_rtc_info["policy_version"] == int(prompt == PROMPTS[0])
         print("actor ms", (time.monotonic() - t) * 1000, actions.shape, flush=True)
 
 

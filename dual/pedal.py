@@ -1,4 +1,7 @@
-"""One PCsensor device only. X11 fallback does not require input-group membership."""
+"""Route identical PCsensor switches by physical USB path, never by enumeration."""
+
+import fcntl
+import json
 
 import os
 from pathlib import Path
@@ -7,27 +10,56 @@ import struct
 import subprocess
 import time
 
-PEDAL = Path("/dev/input/by-id/usb-PCsensor_FootSwitch-event-kbd")
+CONFIG = Path(__file__).resolve().parents[1] / ".local/pedals.json"
 KEYS = {30: "A", 48: "B", 46: "C"}
 EVENT = struct.Struct("@llHHi")
 
 
 class Pedal:
-    def __init__(self):
+    def __init__(self, path):
+        self.path = Path(path)
         self.process = None
         self.pending = b""
         self.down = set()
-        self.node = PEDAL.resolve(strict=True)
+        self.node = self.path.resolve(strict=True)
         self.identity = self.node.stat().st_ino
-        if os.access(PEDAL, os.R_OK):
-            self.fd = os.open(PEDAL, os.O_RDONLY | os.O_NONBLOCK)
+        device = Path("/sys/class/input") / self.node.name / "device"
+        if (
+            self.path.parent != Path("/dev/input/by-path")
+            or (device / "name").read_text().strip() != "PCsensor FootSwitch Keyboard"
+            or (device / "id/vendor").read_text().strip() != "3553"
+            or (device / "id/product").read_text().strip() != "b001"
+        ):
+            raise RuntimeError(f"Unexpected foot switch at {path}")
+        if os.access(self.node, os.R_OK):
+            self.fd = os.open(self.node, os.O_RDONLY | os.O_NONBLOCK)
+            try:
+                # Linux EVIOCGKEY(96), including keys held before the fd opened.
+                bits = bytearray(96)
+                fcntl.ioctl(self.fd, 0x80604518, bits)
+                if any(bits):
+                    raise RuntimeError(f"Release foot switch before startup: {path}")
+            except BaseException:
+                os.close(self.fd)
+                raise
         else:
-            name = "PCsensor FootSwitch Keyboard"
-            info = subprocess.check_output(["xinput", "list-props", name], text=True, timeout=2)
-            if not re.search(r'Device Node \(\d+\):\s*"' + re.escape(str(self.node)) + '"', info):
-                raise RuntimeError("XInput foot switch identity mismatch")
+            # Resolve the X11 id by device node. Identical names are ambiguous.
+            listing = subprocess.check_output(
+                ["xinput", "list", "--short"], text=True, timeout=2
+            )
+            matches = []
+            for identifier in re.findall(
+                r"PCsensor FootSwitch Keyboard\s+id=(\d+)", listing
+            ):
+                props = subprocess.check_output(
+                    ["xinput", "list-props", identifier], text=True, timeout=2
+                )
+                if f'"{self.node}"' in props:
+                    matches.append(identifier)
+            if len(matches) != 1:
+                raise RuntimeError(f"XInput foot switch identity mismatch at {path}")
             self.process = subprocess.Popen(
-                ["stdbuf", "-oL", "xinput", "test", name], stdout=subprocess.PIPE
+                ["stdbuf", "-oL", "xinput", "test", matches[0]], stdout=subprocess.PIPE
             )
             self.fd = self.process.stdout.fileno()
             os.set_blocking(self.fd, False)
@@ -49,7 +81,7 @@ class Pedal:
             yield int(match[2]) - 8, match[1] == b"press"
 
     def keys(self):
-        if PEDAL.stat().st_ino != self.identity:
+        if self.path.stat().st_ino != self.identity:
             raise ConnectionError("Foot switch replaced")
         while True:
             try:
@@ -76,8 +108,39 @@ class Pedal:
             os.close(self.fd)
 
 
+class Pedals:
+    def __init__(self):
+        cfg = json.loads(CONFIG.read_text())
+        if set(cfg) != {"session", "arms"} or Path(cfg["arms"]).samefile(
+            cfg["session"]
+        ):
+            raise ValueError("Configure two distinct pedal paths in .local/pedals.json")
+        self.session = Pedal(cfg["session"])
+        try:
+            self.arms = Pedal(cfg["arms"])
+        except BaseException:
+            self.session.close()
+            raise
+
+    @property
+    def down(self):
+        return self.session.down or self.arms.down
+
+    def keys(self):
+        yield from self.session.keys()
+        for key in self.arms.keys():
+            yield {"A": "arm_left", "B": "arm_home", "C": "arm_right"}[key]
+
+    def close(self):
+        try:
+            self.session.close()
+        finally:
+            self.arms.close()
+
+
 if __name__ == "__main__":
-    pedal = Pedal()
+    pedal = Pedals()
+    print(f"session={pedal.session.node} arms={pedal.arms.node}", flush=True)
     try:
         while True:
             for k in pedal.keys():

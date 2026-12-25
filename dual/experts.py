@@ -7,6 +7,7 @@ import numpy as np
 from single_franka.expert_data import SuccessExpertPool, episode_paths
 from .model import contract, PROMPTS, FIELDS
 from .setup import IDENTITY
+from .replay import lid_length, REWARD_VERSION
 
 VIDEO_KEYS = tuple(f"observation.images.cam{i}" for i in range(3))
 
@@ -35,7 +36,9 @@ def select(checkpoint, roots, ids=None):
         ):
             raise ValueError(f"Dataset contract mismatch at {root}")
         rows = lines(meta / "episodes.jsonl")
-        if len(rows) != info["total_episodes"] or len({e["episode_index"] for e in rows}) != len(rows):
+        if len(rows) != info["total_episodes"] or len({e["episode_index"] for e in rows}) != len(
+            rows
+        ):
             raise ValueError(f"Incomplete demonstration list at {root}")
         for ep in rows:
             key = ep["source_recording_id"]
@@ -60,7 +63,13 @@ def select(checkpoint, roots, ids=None):
     for ep in selected:
         ep["bytes"] = [Path(p).stat().st_size for p in ep["paths"]]
         ep["mtime_ns"] = [Path(p).stat().st_mtime_ns for p in ep["paths"]]
-    return dict(identity=IDENTITY, episodes=selected, cameras=list(VIDEO_KEYS), horizon=50)
+    return dict(
+        identity=IDENTITY,
+        episodes=selected,
+        cameras=list(VIDEO_KEYS),
+        horizon=50,
+        reward_version=REWARD_VERSION,
+    )
 
 
 def episode(plan, ep):
@@ -87,7 +96,10 @@ def episode(plan, ep):
         and np.array_equal(stage, t["stage_index"].to_numpy())
     ):
         raise ValueError(f"Invalid demonstration {ep['id']}")
-    return x, u, stage
+    end = lid_length(stage)
+    if end < 50:
+        raise ValueError(f"Too few lid frames in {ep['id']}")
+    return x[:end], u[:end], stage[:end]
 
 
 class Experts(SuccessExpertPool):
@@ -95,12 +107,12 @@ class Experts(SuccessExpertPool):
         self.rng = np.random.default_rng(seed)
         self.actor = actor
         self.episodes = []
-        self._ends = np.cumsum([e["length"] - 49 for e in manifest["episodes"]])
-        self.size = int(self._ends[-1])
 
         def decode(ep):
             x, u, stage = episode(plan, ep)
-            images = [self._read_video(p, len(x), 30) for p in ep["paths"][1:]]
+            images = [
+                self._read_video(p, ep["length"], 30)[: len(x)].copy() for p in ep["paths"][1:]
+            ]
             return x, u, stage, images
 
         with ThreadPoolExecutor(max_workers=4) as readers:
@@ -109,6 +121,9 @@ class Experts(SuccessExpertPool):
             ):
                 self.episodes.append(data)
                 print("Decoded expert", len(self.episodes), ep["id"], flush=True)
+
+        self._ends = np.cumsum([len(x) - 49 for x, _, _, _ in self.episodes])
+        self.size = int(self._ends[-1])
 
     def _sample_window(self, index):
         i = int(np.searchsorted(self._ends, index, side="right"))
