@@ -126,13 +126,20 @@ def select_candidates(
 class DistributedPolicy:
     rtc_guidance_enabled = True
 
-    def __init__(self, checkpoint, observation, *, beta=5, seed=42, sharpa=False):
+    def __init__(self, checkpoint, observation, *, beta=5, seed=42, sharpa=False, dual=False):
         self.checkpoint, self.observation, self.beta = checkpoint, observation, beta
         if not np.isfinite(beta) or beta <= 0:
             raise ValueError("positive RTC beta required")
         self.clean_prefix, self.action_dim = sharpa, 29 if sharpa else 7
         self.latest_observation = None
-        if sharpa:
+        if dual:
+            from dual.model import get_config as dual_config
+            from single_franka.checkpoint_runtime.pi0_config import Pi0Config
+
+            self.clean_prefix, self.action_dim = True, 58
+            config = dual_config(assets_dir=str(checkpoint / "assets"))
+            model_config = Pi0Config(**dataclasses.asdict(config.model))
+        elif sharpa:
             from single_franka.sharpa_rl import get_config as sharpa_config
             from single_franka.checkpoint_runtime.pi0_config import Pi0Config
 
@@ -147,6 +154,7 @@ class DistributedPolicy:
                 lora_finetune=True,
             )
             model_config = GuidedConfig(**dataclasses.asdict(config.model))
+        self.model_dim = model_config.action_dim
         abstract = nnx.eval_shape(model_config.create, jax.random.key(0))
         self.graphdef, self.template = nnx.split(abstract)
         self.trainable = dict(
@@ -166,6 +174,17 @@ class DistributedPolicy:
                 if path not in base or base[path].shape != spec.shape:
                     raise ValueError("frozen SFT parameter mismatch: " + path)
                 self.frozen[path] = jnp.asarray(base[path])
+        self.dual_prompts = None
+        if dual:
+            from dual.replay import PROMPTS
+
+            self.dual_prompts = PROMPTS
+            original = {
+                k: jnp.zeros(spec.shape, spec.dtype) if "lora" in k
+                else jnp.asarray(base[k], spec.dtype)
+                for k, spec in self.trainable.items()
+            }
+            self.base_vla = unflatten({**self.frozen, **original})
         del base
         data = config.data.create(config.assets_dirs, config.model)
         stats = checkpoints.load_norm_stats(checkpoint / "assets", data.asset_id)
@@ -237,6 +256,16 @@ class DistributedPolicy:
                 )[:, 0]
 
             self.sample = jax.jit(sample, static_argnames=("prefix_length",))
+            if self.dual_prompts:
+                def sample_base(params, obs, key, target, prefix_length):
+                    state = jax.tree.map(lambda x: x, template)
+                    state.replace_by_pure_dict(params)
+                    model = nnx.merge(graphdef, state)
+                    return model.sample_actions(
+                        key, obs, prefix_actions=target, prefix_length=prefix_length
+                    )[0]
+
+                self.sample_base = jax.jit(sample_base, static_argnames=("prefix_length",))
         staged["vla"] = unflatten({**self.frozen, **dict(flatten(staged["vla"]))})
         previous = self.params, self.version, self.run_id
         self.params, self.version, self.run_id = (
@@ -251,7 +280,7 @@ class DistributedPolicy:
                 warmup=True,
             )
             state = self.observation["observation/state"]
-            if self.clean_prefix:
+            if self.clean_prefix and self.action_dim == 29:
                 state = state[list(range(7)) + list(range(14, 36))]
             reference = np.tile(state, (50, 1))
             context = dict(
@@ -268,6 +297,13 @@ class DistributedPolicy:
                     self(
                         self.observation,
                         rtc_context={**context, "delay_steps": length},
+                        warmup=True,
+                    )
+            if self.dual_prompts:
+                for length in range(11):
+                    self(
+                        {**self.observation, "prompt": self.dual_prompts[1]},
+                        rtc_context={**context, "delay_steps": length, "has_previous": bool(length)},
                         warmup=True,
                     )
             samples = []
@@ -290,7 +326,12 @@ class DistributedPolicy:
         if self.params is None or rtc_context.get("protocol") != 1:
             raise RuntimeError("complete policy and RTC context required")
         raw = dict(observation)
-        weights = np.zeros((50, 32), np.float32)
+        use_base = False
+        if self.dual_prompts:
+            if raw.get("prompt") not in self.dual_prompts:
+                raise ValueError("Missing or unknown dual subtask")
+            use_base = raw["prompt"] != self.dual_prompts[0]
+        weights = np.zeros((50, self.model_dim), np.float32)
         info = dict(
             protocol=1,
             algorithm="trained_clean_prefix"
@@ -327,13 +368,27 @@ class DistributedPolicy:
                 temporal_weights=mask,
             )
         inputs = self.input_transform(raw)
-        target = jnp.asarray(inputs.pop("actions", np.zeros((50, 32), np.float32)))[
+        target = jnp.asarray(inputs.pop("actions", np.zeros((50, self.model_dim), np.float32)))[
             None
         ]
         inputs = jax.tree.map(lambda x: jnp.asarray(x)[None], inputs)
         obs = model_api.Observation.from_dict(inputs)
         self.rng, key, qkey = jax.random.split(self.rng, 3)
         sample_started = time.monotonic()
+        if use_base:
+            length = rtc_context["delay_steps"] if rtc_context.get("has_previous") else 0
+            raw_action = self.sample_base(self.base_vla, obs, key, target, prefix_length=length)
+            result = self.output_transform(
+                dict(state=np.asarray(inputs["state"][0]), actions=np.asarray(raw_action))
+            )["actions"]
+            if result.shape != (50, self.action_dim) or not np.isfinite(result).all():
+                raise ValueError("Invalid base action")
+            if length:
+                np.testing.assert_allclose(result[:length], reference[:length], atol=1e-5, rtol=1e-5)
+            info.update(edit_enabled=False, policy_version=0, policy_run_id="base",
+                        prefix_length=length, conditioned=bool(length))
+            self.last_rtc_info = info
+            return np.asarray(result, np.float32)
         candidates = self.sample(
             self.params["vla"],
             obs,
@@ -389,7 +444,7 @@ class DistributedPolicy:
         action, qs, index = self.select(
             {key: self.params[key] for key in ("encoder", "editor", "critic")},
             images,
-            inputs["state"][:, :32],
+            inputs["state"][:, :self.model_dim],
             candidates,
             qkey,
             edit_start=length,

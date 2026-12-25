@@ -1,0 +1,13 @@
+[Unit]
+Description=Left wrist camera recovery for the local deployment operator
+
+[Socket]
+ListenStream=/run/cup-lid-cam1.sock
+SocketUser=user
+SocketMode=0600
+Accept=yes
+MaxConnections=1
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target
